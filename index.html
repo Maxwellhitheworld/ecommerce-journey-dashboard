@@ -1,0 +1,1604 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>M²ARK — Ecommerce Journey Friction Dashboard</title>
+<script>
+/* Set theme before first paint to avoid a flash of the wrong scheme. */
+(function () {
+  try {
+    var t = localStorage.getItem('m2ark-theme');
+    if (!t) t = (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', t);
+  } catch (e) {}
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+<style>
+/* ============================================================
+   DESIGN TOKENS — editorial / evidence-led
+   Warm paper (light) + deep charcoal (dark). Semantic colours:
+   accent = evidence/positive, brick = friction/drop-off,
+   amber = caveat, steel/plum = neutral data series.
+   ============================================================ */
+:root{
+  --bg:#F6F1E6; --bg-2:#EFE8D7; --surface:#FCFAF3; --surface-2:#F1EBDC;
+  --ink:#201C15; --ink-2:#5C5547; --ink-3:#8A8273;
+  --line:#E3DBC6; --line-strong:#CBC0A4;
+  --accent:#0E6E63; --accent-ink:#0A5148; --accent-soft:#DCE9E3;
+  --brick:#B4432E; --brick-soft:#F0DDD5;
+  --amber:#8A5A00; --amber-soft:#F3E6C5;
+  --steel:#4A6B8A; --plum:#7A5A84;
+  --focus:#0E6E63; --shadow:0 1px 0 rgba(32,28,21,.04),0 8px 24px -18px rgba(32,28,21,.35);
+  --font-display:"Fraunces", Georgia, "Times New Roman", serif;
+  --font-body:"IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono:"IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+:root[data-theme="dark"]{
+  --bg:#14110C; --bg-2:#1A1611; --surface:#1E1A14; --surface-2:#262118;
+  --ink:#F2EDE2; --ink-2:#B7AF9E; --ink-3:#8B8375;
+  --line:#322C22; --line-strong:#4A4234;
+  --accent:#5FBFAF; --accent-ink:#8ED9CC; --accent-soft:#1E3833;
+  --brick:#E08A6C; --brick-soft:#3A251D;
+  --amber:#D8A94E; --amber-soft:#3A2E16;
+  --steel:#8FA9C4; --plum:#B89AC4;
+  --focus:#5FBFAF; --shadow:0 1px 0 rgba(0,0,0,.4),0 10px 30px -20px rgba(0,0,0,.7);
+}
+/* ============================================================ BASE */
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; font-family:var(--font-body); color:var(--ink); font-size:15.5px; line-height:1.55;
+  background:
+    radial-gradient(1200px 600px at 80% -10%, var(--bg-2), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, var(--bg-2), transparent 55%),
+    var(--bg);
+  -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+}
+a{color:var(--accent); text-decoration-color:var(--line-strong); text-underline-offset:2px}
+a:hover{text-decoration-color:var(--accent)}
+::selection{background:var(--accent-soft)}
+:focus-visible{outline:2px solid var(--focus); outline-offset:2px; border-radius:2px}
+button{font-family:inherit}
+.skip-link{position:absolute; left:-9999px; top:0; background:var(--ink); color:var(--bg); padding:10px 16px; z-index:200}
+.skip-link:focus{left:8px; top:8px}
+.mono{font-family:var(--font-mono); font-variant-numeric:tabular-nums}
+.eyebrow{font-family:var(--font-mono); font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--ink-3); font-weight:500}
+/* ============================================================ SHELL */
+.shell{display:grid; grid-template-columns:264px 1fr; min-height:100vh}
+.masthead{
+  grid-column:1 / -1; display:flex; align-items:center; justify-content:space-between; gap:16px;
+  padding:18px 28px; border-bottom:1px solid var(--line);
+  position:sticky; top:0; z-index:50; background:color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter:blur(8px);
+}
+.brand{display:flex; align-items:baseline; gap:12px}
+.brand .mark{font-family:var(--font-display); font-weight:600; font-size:24px; letter-spacing:.01em}
+.brand .mark sup{font-size:11px; color:var(--accent); font-family:var(--font-mono)}
+.brand .sub{font-size:13px; color:var(--ink-3)}
+.masthead-actions{display:flex; gap:8px; align-items:center}
+.icon-btn{display:inline-flex; align-items:center; gap:7px; border:1px solid var(--line-strong); background:var(--surface);
+  color:var(--ink-2); font-family:var(--font-body); font-size:13px; padding:7px 12px; border-radius:999px; cursor:pointer; transition:border-color .15s, color .15s, background .15s}
+.icon-btn:hover{border-color:var(--accent); color:var(--accent)}
+.icon-btn svg{width:15px; height:15px}
+.jump-chip{display:inline-flex; align-items:center; gap:8px; border:1px solid var(--line-strong); background:var(--surface);
+  color:var(--ink-2); font-family:var(--font-body); font-size:13px; padding:7px 14px; border-radius:999px; margin:0 8px 8px 0;
+  cursor:pointer; transition:border-color .15s, color .15s}
+.jump-chip:hover{border-color:var(--accent); color:var(--accent)}
+#theme-toggle .icon-sun{display:none} #theme-toggle .icon-moon{display:block}
+:root[data-theme="dark"] #theme-toggle .icon-sun{display:block} :root[data-theme="dark"] #theme-toggle .icon-moon{display:none}
+/* ============================================================ RAIL */
+.rail{border-right:1px solid var(--line); padding:28px 20px; position:sticky; top:70px; height:calc(100vh - 70px); overflow:auto}
+.rail-head{font-family:var(--font-mono); font-size:10.5px; letter-spacing:.16em; text-transform:uppercase; color:var(--ink-3); padding:0 12px 12px}
+.tab{display:block; width:100%; text-align:left; border:0; background:none; cursor:pointer; padding:11px 12px; border-radius:8px;
+  color:var(--ink-2); font-family:var(--font-body); font-size:14px; margin-bottom:2px; position:relative; transition:background .15s, color .15s}
+.tab .n{font-family:var(--font-mono); font-size:11px; color:var(--ink-3); margin-right:9px; letter-spacing:.05em}
+.tab .d{display:block; font-size:11.5px; color:var(--ink-3); margin:2px 0 0 27px}
+.tab:hover{background:var(--surface-2); color:var(--ink)}
+.tab[aria-selected="true"]{background:var(--surface); color:var(--ink); font-weight:600; box-shadow:var(--shadow)}
+.tab[aria-selected="true"]::before{content:""; position:absolute; left:-20px; top:10px; bottom:10px; width:3px; border-radius:0 3px 3px 0; background:var(--accent)}
+.tab[aria-selected="true"] .n{color:var(--accent)}
+/* ============================================================ MAIN / VIEWS */
+.main{min-width:0; padding:0 0 96px}
+.view{max-width:1060px; margin:0 auto; padding:44px 40px 0}
+.view[hidden]{display:none}
+.view-anim{animation:viewIn .38s cubic-bezier(.2,.7,.2,1) both}
+@keyframes viewIn{from{opacity:0; transform:translateY(8px)} to{opacity:1; transform:none}}
+.view-head{margin-bottom:36px}
+.view-head .eyebrow{display:flex; align-items:center; gap:10px; margin-bottom:14px}
+.view-head .eyebrow::before{content:""; width:28px; height:1px; background:var(--accent)}
+.view-q{font-family:var(--font-display); font-weight:500; font-size:clamp(1.9rem,4vw,2.9rem); line-height:1.08; letter-spacing:-.01em; margin:0 0 14px; max-width:24ch}
+.lede{font-size:clamp(1.02rem,1.6vw,1.22rem); color:var(--ink-2); max-width:64ch; margin:0}
+.section{margin:48px 0}
+.section-title{font-family:var(--font-display); font-weight:500; font-size:1.35rem; margin:0 0 6px}
+.section-sub{color:var(--ink-2); font-size:14px; margin:0 0 20px; max-width:68ch}
+.section-title .kicker{display:block; font-family:var(--font-mono); font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--accent); font-weight:500; margin-bottom:6px}
+/* ============================================================ FRICTION CARDS */
+.frictions{display:grid; grid-template-columns:repeat(3,1fr); gap:16px}
+.friction-card{background:var(--surface); border:1px solid var(--line); border-top:3px solid var(--brick); border-radius:4px; padding:22px 20px; position:relative; box-shadow:var(--shadow);
+  text-align:left; color:var(--ink); cursor:pointer; transition:border-color .18s, box-shadow .18s, transform .18s}
+.friction-card .stage{font-family:var(--font-mono); font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--ink-3)}
+.friction-card .gap{font-family:var(--font-mono); font-size:clamp(2.4rem,5vw,3.1rem); font-weight:600; line-height:1; color:var(--brick); margin:10px 0 4px; font-variant-numeric:tabular-nums}
+.friction-card .gap-label{font-weight:600; font-size:15px}
+.friction-card .vol{font-family:var(--font-mono); font-size:12.5px; color:var(--ink-2); margin-top:10px}
+.friction-card .vol b{color:var(--ink)}
+.friction-card .sowhat{font-size:13px; color:var(--ink-2); margin-top:12px; padding-top:12px; border-top:1px solid var(--line)}
+.friction-card .dest{display:inline-flex; align-items:center; gap:6px; font-family:var(--font-mono); font-size:11px; color:var(--accent); margin-top:12px; opacity:.72; transition:opacity .18s}
+.friction-card:hover .dest, .friction-card:focus-visible .dest{opacity:1}
+.friction-card.is-selected{border-color:var(--accent); box-shadow:0 0 0 1px var(--accent), var(--shadow)}
+/* ============================================================ HEADLINE FINDING */
+.finding{background:var(--surface); border:1px solid var(--line); border-left:4px solid var(--accent); border-radius:4px; padding:28px 28px 26px; box-shadow:var(--shadow); cursor:pointer; text-align:left; color:var(--ink); width:100%; transition:border-color .18s, box-shadow .18s}
+.finding:hover, .finding:focus-visible{border-color:var(--accent)}
+.finding .big{font-family:var(--font-mono); font-size:clamp(2.2rem,5.5vw,3.6rem); font-weight:600; line-height:1; margin:6px 0 2px; font-variant-numeric:tabular-nums}
+.finding .big .del{color:var(--brick)} .finding .big .keep{color:var(--accent)}
+.finding .lbl{font-size:14px; color:var(--ink-2)}
+.finding .dest{display:inline-flex; align-items:center; gap:6px; font-family:var(--font-mono); font-size:11px; color:var(--accent); margin-top:14px; opacity:.8}
+.chip{display:inline-block; font-family:var(--font-mono); font-size:12px; font-weight:600; padding:2px 9px; border-radius:999px; margin-left:8px; vertical-align:middle}
+.chip.pos{background:var(--accent-soft); color:var(--accent-ink)}
+.chip.neg{background:var(--brick-soft); color:var(--brick)}
+/* ============================================================ GRID / COMPARE */
+.grid-2{display:grid; grid-template-columns:1fr 1fr; gap:16px}
+.grid-3{display:grid; grid-template-columns:repeat(3,1fr); gap:16px}
+.panel{background:var(--surface); border:1px solid var(--line); border-radius:4px; padding:22px 22px 18px}
+.compare{display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:14px; text-align:center}
+.compare .side{font-family:var(--font-mono)}
+.compare .side .v{font-size:clamp(1.8rem,4vw,2.5rem); font-weight:600; line-height:1.1}
+.compare .side.new .v{color:var(--brick)} .compare .side.ret .v{color:var(--accent)}
+.compare .side .l{font-size:11.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--ink-3)}
+.compare .mid{font-family:var(--font-mono); font-size:12px; color:var(--ink-2); white-space:nowrap}
+.stat-row{display:grid; grid-template-columns:1fr 1fr; gap:2px 24px; margin-top:14px; padding-top:14px; border-top:1px solid var(--line)}
+.stat-cell .k{font-size:12px; color:var(--ink-3)} .stat-cell .v{font-family:var(--font-mono); font-size:15px; font-weight:500}
+/* ============================================================ NOTES / CAVEATS */
+.note{font-size:13px; color:var(--ink-2); margin-top:12px; max-width:72ch}
+.caveat{display:flex; gap:12px; background:var(--amber-soft); border-left:3px solid var(--amber); border-radius:0 4px 4px 0; padding:14px 16px; margin-top:16px}
+.caveat .tag{font-family:var(--font-mono); font-size:10.5px; letter-spacing:.12em; text-transform:uppercase; color:var(--amber); font-weight:600; flex-shrink:0}
+.caveat .txt{font-size:13.5px; color:var(--ink)}
+.caveat .txt code{font-family:var(--font-mono); font-size:12.5px}
+.ruleout{background:var(--surface); border:1px solid var(--line); border-radius:4px; padding:18px 20px}
+.ruleout .head{display:flex; align-items:baseline; gap:8px; margin-bottom:6px}
+.ruleout .head b{font-family:var(--font-mono); font-size:13px; color:var(--ink-3)}
+.ruleout .verdict{font-family:var(--font-display); font-size:1.05rem; margin:0 0 6px}
+.ruleout .detail{font-size:13px; color:var(--ink-2)}
+/* ============================================================ TABLES */
+table{width:100%; border-collapse:collapse; font-size:13.5px}
+th{font-family:var(--font-mono); font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-3); font-weight:500; text-align:left; padding:8px 10px; border-bottom:1px solid var(--line-strong)}
+td{padding:9px 10px; border-bottom:1px solid var(--line); vertical-align:top}
+td.num, th.num{text-align:right; font-variant-numeric:tabular-nums; font-family:var(--font-mono)}
+tr:last-child td{border-bottom:0}
+tbody tr:hover td{background:var(--surface-2)}
+.highlight-row td{background:var(--accent-soft)}
+.tbl-scroll{overflow-x:auto; -webkit-overflow-scrolling:touch}
+.tbl-scroll table{min-width:560px}
+.rank{display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; border-radius:50%; font-family:var(--font-mono); font-size:12px; font-weight:600; color:var(--ink-2); background:var(--surface-2)}
+.rank.r1{background:var(--accent); color:#fff}
+:root[data-theme="dark"] .rank.r1{color:#0d1a18}
+/* ============================================================ TRANSITION TILES + DETAIL */
+.trans-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:12px}
+.tran-tile{background:var(--surface); border:1px solid var(--line); border-radius:6px; padding:16px 14px; text-align:left; cursor:pointer; color:var(--ink);
+  transition:opacity .18s, border-color .18s, box-shadow .18s, transform .18s}
+.tran-tile .stage-tag{font-family:var(--font-mono); font-size:10px; letter-spacing:.12em; text-transform:uppercase; color:var(--ink-3)}
+.tran-tile .tt-label{font-weight:600; font-size:13.5px; margin:4px 0 2px; color:var(--ink-2)}
+.tran-tile .tt-rate{font-family:var(--font-mono); font-size:1.7rem; font-weight:600; color:var(--accent); line-height:1.1}
+.tran-tile .tt-drop{font-family:var(--font-mono); font-size:11.5px; color:var(--brick); margin-top:6px}
+.tran-tile.is-dim{opacity:.36}
+.tran-tile.is-selected{border-color:var(--accent); box-shadow:0 0 0 1px var(--accent)}
+.detail{background:var(--surface-2); border:1px solid var(--line); border-left:4px solid var(--accent); border-radius:0 4px 4px 0; padding:18px 20px}
+.detail .d-head{display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; margin-bottom:6px}
+.detail .d-title{font-family:var(--font-display); font-size:1.2rem; font-weight:500}
+.detail .d-rate{font-family:var(--font-mono); font-size:2rem; font-weight:600; color:var(--accent)}
+.detail .d-frac{font-family:var(--font-mono); font-size:12.5px; color:var(--ink-2)}
+.detail .d-drop{font-family:var(--font-mono); font-size:13px; color:var(--brick); margin-top:6px}
+.detail .d-interp{font-size:14px; color:var(--ink); margin-top:10px; max-width:76ch}
+.detail .d-caveat{font-size:12.5px; color:var(--ink-2); margin-top:10px; padding-top:10px; border-top:1px dashed var(--line-strong); max-width:76ch}
+.detail .d-caveat b{color:var(--amber)}
+/* nested-denominator teaching */
+.teaching{border:1px dashed var(--line-strong); border-radius:6px; padding:18px 20px; margin-top:16px; background:var(--surface)}
+.teaching .flow{display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:14px 0}
+.teaching .step{background:var(--surface-2); border:1px solid var(--line); border-radius:6px; padding:10px 14px; text-align:center; min-width:130px}
+.teaching .step .k{font-family:var(--font-mono); font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--ink-3)}
+.teaching .step .v{font-family:var(--font-mono); font-size:1.15rem; font-weight:600; color:var(--ink)}
+.teaching .step .s{font-family:var(--font-mono); font-size:10.5px; color:var(--ink-3)}
+.teaching .arrow{color:var(--ink-3); font-size:18px; flex-shrink:0}
+.teaching .naive{color:var(--brick); text-decoration:line-through}
+.teaching .nested{color:var(--accent); font-weight:600}
+/* ============================================================ SEGMENTED CONTROL */
+.seg{display:inline-flex; flex-wrap:wrap; border:1px solid var(--line-strong); border-radius:999px; overflow:hidden}
+.seg-btn{border:0; background:var(--surface); color:var(--ink-2); font-size:13px; padding:7px 14px; cursor:pointer; transition:background .15s, color .15s}
+.seg-btn + .seg-btn{border-left:1px solid var(--line-strong)}
+.seg-btn[aria-pressed="true"]{background:var(--accent); color:#fff; font-weight:600}
+:root[data-theme="dark"] .seg-btn[aria-pressed="true"]{color:#0d1a18}
+/* ============================================================ SIMULATOR */
+.sim{display:grid; grid-template-columns:1fr 1fr; gap:28px; align-items:start}
+.slider-row{margin-bottom:20px}
+.slider-row .s-head{display:flex; justify-content:space-between; align-items:baseline; gap:10px; margin-bottom:2px}
+.slider-row .s-label{font-weight:600; font-size:14px}
+.slider-row .s-pct{font-family:var(--font-mono); font-size:14px; color:var(--accent); font-weight:600}
+.slider-row .s-hint{font-size:12px; color:var(--ink-3); margin-bottom:7px}
+input[type=range]{-webkit-appearance:none; appearance:none; width:100%; height:6px; border-radius:3px; background:var(--line-strong); cursor:pointer; margin:0}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none; appearance:none; width:18px; height:18px; border-radius:50%; background:var(--accent); border:2px solid var(--surface); box-shadow:0 1px 3px rgba(0,0,0,.35); cursor:grab}
+input[type=range]::-moz-range-thumb{width:15px; height:15px; border-radius:50%; background:var(--accent); border:2px solid var(--surface); cursor:grab}
+input[type=range]:focus-visible{outline:2px solid var(--focus); outline-offset:3px}
+.rank-list{display:flex; flex-direction:column; gap:8px; margin-top:14px}
+.rank-row{display:grid; grid-template-columns:28px 1fr 90px 52px; gap:10px; align-items:center; background:var(--surface); border:1px solid var(--line); border-radius:6px; padding:10px 14px; will-change:transform}
+.rank-row.r1{border-color:var(--accent); box-shadow:0 0 0 1px var(--accent)}
+.rank-badge{display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; border-radius:50%; font-family:var(--font-mono); font-size:12px; font-weight:600; background:var(--surface-2); color:var(--ink-2)}
+.rank-row.r1 .rank-badge{background:var(--accent); color:#fff}
+:root[data-theme="dark"] .rank-row.r1 .rank-badge{color:#0d1a18}
+.rank-name{font-size:13.5px; line-height:1.25}
+.rank-name b{font-family:var(--font-mono)}
+.rank-name .go{font-family:var(--font-mono); font-size:11px; color:var(--accent); margin-left:6px; text-decoration:underline; text-underline-offset:2px}
+.rank-bar{height:8px; background:var(--surface-2); border-radius:4px; overflow:hidden}
+.rank-bar i{display:block; height:100%; background:var(--accent); border-radius:4px; transition:width .3s}
+.rank-row:not(.r1) .rank-bar i{background:var(--ink-3)}
+.rank-score{font-family:var(--font-mono); font-size:13px; text-align:right; color:var(--ink-2)}
+.rank-row.r1 .rank-score{color:var(--accent); font-weight:600}
+.explain{margin-top:16px; background:var(--accent-soft); border-left:3px solid var(--accent); border-radius:0 4px 4px 0; padding:14px 16px; font-size:14px}
+.explain b{font-family:var(--font-mono)}
+.sim-foot{font-size:12.5px; color:var(--ink-2); margin-top:14px; max-width:72ch}
+/* ============================================================ FOREST LIST */
+.forest-list{display:flex; flex-wrap:wrap; gap:6px; margin-top:14px}
+.forest-list button{border:1px solid var(--line-strong); background:var(--surface); color:var(--ink-2); font-size:12.5px; font-family:var(--font-mono); padding:6px 10px; border-radius:999px; cursor:pointer; transition:border-color .15s, color .15s}
+.forest-list button[aria-pressed="true"]{border-color:var(--accent); color:var(--accent); font-weight:600}
+/* ============================================================ REC DISCLOSURE */
+.recs{display:grid; gap:16px}
+.rec{background:var(--surface); border:1px solid var(--line); border-radius:6px; box-shadow:var(--shadow)}
+.rec summary{list-style:none; cursor:pointer; display:block; padding:24px 26px 20px}
+.rec summary::-webkit-details-marker{display:none}
+.rec summary:focus-visible{outline:2px solid var(--focus); outline-offset:-2px; border-radius:6px}
+.rec-head{display:flex; align-items:baseline; gap:12px; flex-wrap:wrap}
+.rec-id{font-family:var(--font-display); font-size:1.7rem; font-weight:600; color:var(--accent); line-height:1}
+.rec-title{font-family:var(--font-display); font-size:1.3rem; font-weight:500; margin:0}
+.rec-stage{font-family:var(--font-mono); font-size:11px; color:var(--ink-3); margin-left:auto}
+.rec .chev{display:inline-block; transition:transform .2s; color:var(--ink-3); font-size:13px; margin-left:auto}
+.rec details[open] .chev{transform:rotate(90deg)}
+.rec .collapsed{display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-top:16px; padding-top:16px; border-top:1px solid var(--line)}
+.rec .collapsed .k{font-family:var(--font-mono); font-size:10.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--ink-3); margin-bottom:3px}
+.rec .collapsed .v{font-size:13.5px}
+.rec .body{padding:0 26px 24px; border-top:1px solid var(--line); padding-top:18px}
+.rec-field{margin:12px 0}
+.rec-field .k{font-family:var(--font-mono); font-size:10.5px; letter-spacing:.12em; text-transform:uppercase; color:var(--ink-3); margin-bottom:3px}
+.rec-field .txt{font-size:14px}
+.rec-field.evidence{background:var(--surface-2); border-left:3px solid var(--accent); border-radius:0 4px 4px 0; padding:12px 14px}
+.rec-field.evidence .txt{font-family:var(--font-body); font-size:14px}
+.rec-field.feas{background:var(--amber-soft); border-left:3px solid var(--amber); border-radius:0 4px 4px 0; padding:12px 14px}
+.rec-field.feas .k{color:var(--amber)}
+.rec-meta{display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-top:14px; padding-top:14px; border-top:1px solid var(--line)}
+.rec-meta .k{font-family:var(--font-mono); font-size:10.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--ink-3)}
+.rec-meta .v{font-size:13.5px}
+.size-table{margin-top:10px; max-width:560px}
+/* ============================================================ FLASH ANIMATION */
+@keyframes flashPulse{0%{box-shadow:0 0 0 0 var(--accent)} 60%{box-shadow:0 0 0 8px transparent} 100%{box-shadow:0 0 0 0 transparent}}
+.flash{animation:flashPulse 1.1s ease-out 2}
+@keyframes numIn{from{opacity:.2; transform:translateY(2px)} to{opacity:1; transform:none}}
+.num-flash{animation:numIn .4s ease}
+/* ============================================================ DRAWER */
+.drawer{position:fixed; top:0; right:0; width:min(440px,92vw); height:100vh; background:var(--surface); border-left:1px solid var(--line);
+  box-shadow:-20px 0 60px -30px rgba(0,0,0,.5); z-index:100; transform:translateX(105%); transition:transform .3s cubic-bezier(.2,.7,.2,1);
+  overflow:auto; padding:28px 28px 60px}
+.drawer.open{transform:none}
+.drawer-backdrop{position:fixed; inset:0; background:rgba(0,0,0,.35); z-index:99; opacity:0; pointer-events:none; transition:opacity .3s}
+.drawer-backdrop.open{opacity:1; pointer-events:auto}
+.drawer h2{font-family:var(--font-display); font-weight:500; font-size:1.5rem; margin:0 0 4px}
+.drawer .sub{font-size:13px; color:var(--ink-2); margin-bottom:22px}
+.drawer .ev{margin-bottom:18px; padding-bottom:18px; border-bottom:1px solid var(--line)}
+.drawer .ev:last-child{border-bottom:0}
+.drawer .ev .k{font-family:var(--font-mono); font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:var(--accent); font-weight:600}
+.drawer .ev .t{font-size:14.5px; margin-top:3px; color:var(--ink)}
+.drawer-close{position:sticky; top:0; float:right; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink-2);
+  width:32px; height:32px; border-radius:50%; cursor:pointer; font-size:16px}
+/* ============================================================ PLOTLY */
+.js-plotly-plot .plotly .main-svg{overflow:visible}
+.plot-wrap{width:100%}
+/* ============================================================ MOTION */
+@media (prefers-reduced-motion: no-preference){
+  body.boot .reveal{opacity:0; transform:translateY(14px); transition:opacity .55s cubic-bezier(.2,.7,.2,1), transform .55s cubic-bezier(.2,.7,.2,1)}
+  body.boot .reveal.in{opacity:1; transform:none}
+  .friction-card:hover{transform:translateY(-3px); box-shadow:0 2px 0 rgba(32,28,21,.05),0 16px 34px -20px rgba(32,28,21,.4)}
+  .tran-tile:hover{transform:translateY(-2px)}
+}
+@media (prefers-reduced-motion: reduce){
+  *{animation:none!important; transition:none!important; scroll-behavior:auto!important}
+}
+/* ============================================================ RESPONSIVE */
+@media (max-width:900px){
+  .shell{display:block}
+  .masthead{padding:14px 16px; position:static}
+  .brand .sub{display:none}
+  .rail{position:static; height:auto; display:flex; gap:6px; overflow-x:auto; border-right:0; border-bottom:1px solid var(--line); padding:10px 12px}
+  .rail-head{display:none}
+  .tab{display:inline-flex; align-items:center; white-space:nowrap; width:auto; padding:8px 12px; font-size:13px}
+  .tab .d{display:none} .tab[aria-selected="true"]::before{display:none}
+  .view{padding:28px 16px 0}
+  .grid-2,.grid-3,.frictions,.rec-meta,.rec .collapsed,.sim,.trans-grid{grid-template-columns:1fr}
+  .compare{grid-template-columns:1fr; gap:8px}
+  .compare .mid{order:3}
+  .trans-grid{grid-template-columns:1fr 1fr}
+  .rank-row{grid-template-columns:28px 1fr 52px}
+  .rank-bar{display:none}
+}
+</style>
+</head>
+<body class="boot">
+<a class="skip-link" href="#main">Skip to content</a>
+
+<div class="shell">
+  <header class="masthead">
+    <div class="brand">
+      <span class="mark">M²ARK</span>
+      <span class="sub">Ecommerce Journey Friction Dashboard</span>
+    </div>
+    <div class="masthead-actions">
+      <button class="icon-btn" id="evidence-toggle">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        Data &amp; evidence
+      </button>
+      <button class="icon-btn" id="theme-toggle" aria-label="Toggle dark mode">
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 13A8.5 8.5 0 0 1 11 3a8.5 8.5 0 1 0 10 10Z"/></svg>
+        <span id="theme-label">Light</span>
+      </button>
+    </div>
+  </header>
+
+  <nav class="rail" role="tablist" aria-label="Sections" aria-orientation="vertical">
+    <div class="rail-head">Decision story</div>
+    <button class="tab" role="tab" id="tab-0" aria-controls="view-0" aria-selected="true" tabindex="0">
+      <span class="n">01</span>Executive Decision<span class="d">What to act on</span>
+    </button>
+    <button class="tab" role="tab" id="tab-1" aria-controls="view-1" aria-selected="false" tabindex="-1">
+      <span class="n">02</span>Journey<span class="d">Where it stalls</span>
+    </button>
+    <button class="tab" role="tab" id="tab-2" aria-controls="view-2" aria-selected="false" tabindex="-1">
+      <span class="n">03</span>Diagnosis<span class="d">For whom</span>
+    </button>
+    <button class="tab" role="tab" id="tab-3" aria-controls="view-3" aria-selected="false" tabindex="-1">
+      <span class="n">04</span>Prediction<span class="d">Can we triage</span>
+    </button>
+    <button class="tab" role="tab" id="tab-4" aria-controls="view-4" aria-selected="false" tabindex="-1">
+      <span class="n">05</span>Action<span class="d">What to test</span>
+    </button>
+  </nav>
+
+  <main class="main" id="main">
+    <section class="view" id="view-0" role="tabpanel" aria-labelledby="tab-0" tabindex="0"></section>
+    <section class="view" id="view-1" role="tabpanel" aria-labelledby="tab-1" tabindex="0" hidden></section>
+    <section class="view" id="view-2" role="tabpanel" aria-labelledby="tab-2" tabindex="0" hidden></section>
+    <section class="view" id="view-3" role="tabpanel" aria-labelledby="tab-3" tabindex="0" hidden></section>
+    <section class="view" id="view-4" role="tabpanel" aria-labelledby="tab-4" tabindex="0" hidden></section>
+
+    <footer style="max-width:1060px; margin:56px auto 0; padding:0 40px">
+      <div class="note" style="border-top:1px solid var(--line); padding-top:18px">
+        <span class="eyebrow">Provenance</span><br>
+        Every number reconciles to <code>M2ARK_EBA5011_Final_Report.md</code> and the D1–D6 tables
+        (see <code>dashboard_metric_reconciliation.csv</code>). Historical, obfuscated GA4 sample —
+        a case study, not current operations. Generated from <code>src/build_dashboard_data.py</code>
+        + <code>src/build_html.py</code>; do not hand-edit <code>dashboard.html</code>.
+      </div>
+    </footer>
+  </main>
+</div>
+
+<div class="drawer-backdrop" id="drawer-backdrop"></div>
+<aside class="drawer" id="evidence-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+  <button class="drawer-close" id="drawer-close" aria-label="Close">×</button>
+  <h2 id="drawer-title">Data &amp; evidence</h2>
+  <div class="sub">The limitations and conventions behind every number, consolidated in one place.</div>
+  <div class="ev"><div class="k">Sample</div><div class="t">Historical, obfuscated GA4 sample from the Google Merchandise Store (1 Nov 2020 – 31 Jan 2021). A case study of method, not a picture of current operations.</div></div>
+  <div class="ev"><div class="k">Instrumentation</div><div class="t"><code>add_to_cart</code> tracking began 16 Nov 2020. Pre-onset weeks undercount carts, so the share of checkouts without a same-session cart event is reported as a range (34.4% post-onset → 46.3% full-window).</div></div>
+  <div class="ev"><div class="k">Funnel honesty</div><div class="t">Stage reach is a count of presence, not a strictly nested funnel. Transition rates use nested denominators where the event chain matters; the cart→checkout step is the one affected by the instrumentation gap above.</div></div>
+  <div class="ev"><div class="k">Causality</div><div class="t">All D3 tests are observational. Two of six comparisons survive Benjamini–Hochberg correction; none establishes cause. No causal or financial uplift is claimed anywhere.</div></div>
+  <div class="ev"><div class="k">Segmentation</div><div class="t">Clusters are outcome-free (behaviour only) and stable (ARI), but they largely re-express funnel depth — not an independent buyer taxonomy.</div></div>
+  <div class="ev"><div class="k">Model readiness</div><div class="t">The propensity model is triage-grade (PR-AUC ≈ 0.63 vs a 0.52 prevalence baseline). It separates the top of a risk ranking; it does not identify individual buyers and is not deployment-ready.</div></div>
+  <div class="ev"><div class="k">Drift</div><div class="t">The Jan test window is easier than the training window (purchase rate 52.1% vs 35.7% in Nov), so ranking quality (lift) is the transportable metric, not the raw rate.</div></div>
+  <div class="ev"><div class="k">Rec-3 selection</div><div class="t">Tree-vs-logistic is a nominal call: the top-10% precision gap is +1.2 pp with a bootstrap 95% CI of [−1.2, +4.2] pp — it includes zero and flips across capacity.</div></div>
+  <div class="ev"><div class="k">Prioritisation</div><div class="t">The priority ranking is a weighted score and is weight-dependent. There is no objective “#1”; F3 wins on volume-weighted scoring, F1 on evidence- and actionability-weighted scoring.</div></div>
+  <div class="ev"><div class="k">Naming</div><div class="t">“First-checkout risk triage” (report) and “First-checkout risk triage” (priority CSV) are the same F5 opportunity — naming is unified here.</div></div>
+</aside>
+
+<script>
+const DATA = {"meta": {"n_sessions": 360129, "n_purchase": 4848, "session_purchase_rate": 0.013461842839649126, "n_checkout": 11106, "checkout_purchase_rate": 0.4365207995678012, "checkout_purchase_rate_strict": 0.4362506753106429, "date_range": "20201101 .. 20210131"}, "funnel": {"stages": ["Session", "View item", "Add to cart", "Begin checkout", "Purchase"], "reached": [360129, 77020, 15188, 11106, 4848], "nested": {"view": 77020, "view_cart": 15173, "view_cart_checkout": 5959, "view_cart_checkout_purchase": 2848}, "skip": {"checkout_without_cart": 5145, "checkout_total": 11106, "purchase_without_checkout": 3, "purchase_without_cart": 2000, "cart_without_view": 15, "tracking_onset_date": "20201116", "checkout_without_cart_post_onset": 3125, "checkout_total_post_onset": 9085}}, "device": [{"segment": "desktop", "sessions": 208942, "view_rate": 0.21450450364215906, "cart_given_view": 0.1958990606662353, "checkout_given_cart": 0.38976109215017063, "purchase_given_checkout": 0.42991239048811014, "purchase_rate": 0.013156761206459209}, {"segment": "mobile", "sessions": 143185, "view_rate": 0.21301812340678145, "cart_given_view": 0.1990754401495033, "checkout_given_cart": 0.39575448412045416, "purchase_given_checkout": 0.4454626732230666, "purchase_rate": 0.013933023710584209}, {"segment": "tablet", "sessions": 8002, "view_rate": 0.2124468882779305, "cart_given_view": 0.1888235294117647, "checkout_given_cart": 0.40498442367601245, "purchase_given_checkout": 0.43333333333333335, "purchase_rate": 0.012996750812296926}], "channel": [{"segment": "(data deleted)", "sessions": 22629, "view_rate": 0.25431967828892127, "cart_given_view": 0.25560382276281496, "checkout_given_cart": 0.44255608429639703, "purchase_given_checkout": 0.5868661679135495, "purchase_rate": 0.03124309514340006}, {"segment": "(other)", "sessions": 52058, "view_rate": 0.20340773752353145, "cart_given_view": 0.1870809330437246, "checkout_given_cart": 0.3827534039334342, "purchase_given_checkout": 0.3658712942877802, "purchase_rate": 0.009719927772868724}, {"segment": "cpc", "sessions": 15618, "view_rate": 0.2028428736073761, "cart_given_view": 0.17834595959595959, "checkout_given_cart": 0.368141592920354, "purchase_given_checkout": 0.391304347826087, "purchase_rate": 0.009796388782174413}, {"segment": "direct", "sessions": 83459, "view_rate": 0.21181658059646052, "cart_given_view": 0.19838216992872496, "checkout_given_cart": 0.39493166287015946, "purchase_given_checkout": 0.4286282306163022, "purchase_rate": 0.012928503816245102}, {"segment": "organic", "sessions": 122841, "view_rate": 0.20953916037804968, "cart_given_view": 0.18387723387723387, "checkout_given_cart": 0.37761351636747625, "purchase_given_checkout": 0.3946056874816769, "purchase_rate": 0.01096539429017999}, {"segment": "referral", "sessions": 63524, "view_rate": 0.22180593161639695, "cart_given_view": 0.20695528743789923, "checkout_given_cart": 0.3997262149212868, "purchase_given_checkout": 0.4793463458919655, "purchase_rate": 0.016623638309930105}], "weekly": [{"week": "2020-10-26/2020-11-01", "sessions": 2625, "view": 537, "cart": 1, "checkout": 95, "purchase": 13, "view_rate": 0.20457142857142857, "checkout_given_cart": null, "purchase_given_checkout": 0.1368421052631579}, {"week": "2020-11-02/2020-11-08", "sessions": 24991, "view": 5527, "cart": 0, "checkout": 884, "purchase": 249, "view_rate": 0.22115961746228643, "checkout_given_cart": null, "purchase_given_checkout": 0.2816742081447964}, {"week": "2020-11-09/2020-11-15", "sessions": 22508, "view": 5566, "cart": 0, "checkout": 1042, "purchase": 341, "view_rate": 0.24728985249689, "checkout_given_cart": null, "purchase_given_checkout": 0.3272552783109405}, {"week": "2020-11-16/2020-11-22", "sessions": 25914, "view": 6622, "cart": 531, "checkout": 1046, "purchase": 374, "view_rate": 0.255537547271745, "checkout_given_cart": 1.9698681732580037, "purchase_given_checkout": 0.3575525812619503}, {"week": "2020-11-23/2020-11-29", "sessions": 27780, "view": 6503, "cart": 1243, "checkout": 1278, "purchase": 515, "view_rate": 0.23408927285817135, "checkout_given_cart": 1.0281576830249397, "purchase_given_checkout": 0.4029733959311424}, {"week": "2020-11-30/2020-12-06", "sessions": 31088, "view": 7782, "cart": 2619, "checkout": 1419, "purchase": 590, "view_rate": 0.25032166752444673, "checkout_given_cart": 0.5418098510882016, "purchase_given_checkout": 0.41578576462297395}, {"week": "2020-12-07/2020-12-13", "sessions": 38729, "view": 8221, "cart": 2716, "checkout": 1582, "purchase": 772, "view_rate": 0.21226987528725244, "checkout_given_cart": 0.5824742268041238, "purchase_given_checkout": 0.4879898862199747}, {"week": "2020-12-14/2020-12-20", "sessions": 33411, "view": 7079, "cart": 2093, "checkout": 1015, "purchase": 549, "view_rate": 0.21187632815539792, "checkout_given_cart": 0.48494983277591974, "purchase_given_checkout": 0.5408866995073892}, {"week": "2020-12-21/2020-12-27", "sessions": 22083, "view": 4115, "cart": 985, "checkout": 416, "purchase": 233, "view_rate": 0.18634243535751482, "checkout_given_cart": 0.42233502538071066, "purchase_given_checkout": 0.5600961538461539}, {"week": "2020-12-28/2021-01-03", "sessions": 20444, "view": 3111, "cart": 655, "checkout": 261, "purchase": 138, "view_rate": 0.15217178634318138, "checkout_given_cart": 0.3984732824427481, "purchase_given_checkout": 0.5287356321839081}, {"week": "2021-01-04/2021-01-10", "sessions": 29029, "view": 4436, "cart": 960, "checkout": 345, "purchase": 162, "view_rate": 0.15281270453684248, "checkout_given_cart": 0.359375, "purchase_given_checkout": 0.46956521739130436}, {"week": "2021-01-11/2021-01-17", "sessions": 27707, "view": 4850, "cart": 1089, "checkout": 459, "purchase": 227, "view_rate": 0.17504601725195798, "checkout_given_cart": 0.4214876033057851, "purchase_given_checkout": 0.49455337690631807}, {"week": "2021-01-18/2021-01-24", "sessions": 27478, "view": 6484, "cart": 1208, "checkout": 684, "purchase": 375, "view_rate": 0.23597059465754422, "checkout_given_cart": 0.5662251655629139, "purchase_given_checkout": 0.5482456140350878}, {"week": "2021-01-25/2021-01-31", "sessions": 26342, "view": 6187, "cart": 1088, "checkout": 580, "purchase": 310, "view_rate": 0.23487206742084885, "checkout_given_cart": 0.5330882352941176, "purchase_given_checkout": 0.5344827586206896}], "stats": [{"hypothesis_id": "H1", "family": "device", "business_question": "Does device category relate to purchase?", "population": "all sessions", "comparison": "desktop vs mobile", "outcome": "has_purchase", "statistical_test": "two-proportion z", "n_a": 208942, "n_b": 143185, "rate_a": 0.0131567612064592, "rate_b": 0.0139330237105842, "pp_diff": -0.000776262504125, "relative_diff": 0.944286142028502, "ci_a_lo": 0.0126770477757692, "ci_a_hi": 0.013654376472111, "ci_b_lo": 0.0133388003508067, "ci_b_hi": 0.014553328360988, "z": -1.9626519359937955, "p_value": 0.0496866315396031, "bootstrap_ci_lo": -0.0016255639391687, "bootstrap_ci_hi": 6.420729903055164e-05, "user_level_p": null, "fdr_q": 0.0993732630792063, "significant_fdr": 0}, {"hypothesis_id": "H2", "family": "device", "business_question": "Does device relate to checkout completion?", "population": "sessions reaching checkout", "comparison": "desktop vs mobile", "outcome": "has_purchase", "statistical_test": "two-proportion z", "n_a": 6392, "n_b": 4474, "rate_a": 0.4299123904881101, "rate_b": 0.4454626732230666, "pp_diff": -0.0155502827349564, "relative_diff": 0.9650918389582565, "ci_a_lo": 0.4178214203142802, "ci_a_hi": 0.4420875555427829, "ci_b_lo": 0.4309516865225776, "ci_b_hi": 0.4600672365228468, "z": -1.6086126845826207, "p_value": 0.1077010588654658, "bootstrap_ci_lo": -0.035911017333902, "bootstrap_ci_hi": 0.0053905038490611, "user_level_p": null, "fdr_q": 0.1615515882981988, "significant_fdr": 0}, {"hypothesis_id": "H3", "family": "history", "business_question": "Do returning users purchase more than new users?", "population": "all sessions", "comparison": "returning vs new", "outcome": "has_purchase", "statistical_test": "two-proportion z", "n_a": 89975, "n_b": 270154, "rate_a": 0.0306529591553209, "rate_b": 0.007736328168378, "pp_diff": 0.0229166309869428, "relative_diff": 3.962210300309363, "ci_a_lo": 0.0295464996401719, "ci_a_hi": 0.031799495727699, "ci_b_lo": 0.0074128628854871, "ci_b_hi": 0.0080737932678984, "z": 51.66294404454989, "p_value": 0.0, "bootstrap_ci_lo": 0.021699437415884, "bootstrap_ci_hi": 0.0243140986188514, "user_level_p": 0.0, "fdr_q": 0.0, "significant_fdr": 1}, {"hypothesis_id": "H4", "family": "history", "business_question": "Do returning users complete checkout more?", "population": "sessions reaching checkout", "comparison": "returning vs new", "outcome": "has_purchase", "statistical_test": "two-proportion z", "n_a": 4577, "n_b": 6529, "rate_a": 0.6019226567620712, "rate_b": 0.3201102772246898, "pp_diff": 0.2818123795373814, "relative_diff": 1.8803602995213224, "ci_a_lo": 0.5876614529840479, "ci_a_hi": 0.6160129111327991, "ci_b_lo": 0.3089026630205075, "ci_b_hi": 0.3315294576664535, "z": 29.47704534430284, "p_value": 0.0, "bootstrap_ci_lo": 0.2638657191934513, "bootstrap_ci_hi": 0.3000065258787214, "user_level_p": 0.0, "fdr_q": 0.0, "significant_fdr": 1}, {"hypothesis_id": "H5", "family": "channel", "business_question": "Does paid (cpc) underperform organic on purchase?", "population": "cpc + organic sessions", "comparison": "cpc vs organic", "outcome": "has_purchase", "statistical_test": "two-proportion z", "n_a": 15618, "n_b": 122841, "rate_a": 0.0097963887821744, "rate_b": 0.0109653942901799, "pp_diff": -0.0011690055080055, "relative_diff": 0.8933913841062264, "ci_a_lo": 0.008367748191851, "ci_a_hi": 0.011466123379347, "ci_b_lo": 0.0103981213137182, "ci_b_hi": 0.0115632534160774, "z": -1.329292688165638, "p_value": 0.1837514256315002, "bootstrap_ci_lo": -0.002953493953948, "bootstrap_ci_hi": 0.0005427026804632, "user_level_p": null, "fdr_q": 0.2205017107578003, "significant_fdr": 0}, {"hypothesis_id": "H6", "family": "channel", "business_question": "Does paid (cpc) underperform organic on cart->checkout?", "population": "cpc + organic sessions reaching cart", "comparison": "cpc vs organic", "outcome": "has_begin_checkout", "statistical_test": "two-proportion z", "n_a": 565, "n_b": 4735, "rate_a": 0.368141592920354, "rate_b": 0.3776135163674762, "pp_diff": -0.0094719234471222, "relative_diff": 0.9749163548533982, "ci_a_lo": 0.3293871837275593, "ci_a_hi": 0.4086769803560801, "ci_b_lo": 0.3639093634476392, "ci_b_hi": 0.3915160974920134, "z": -0.4391976846722155, "p_value": 0.6605183025729833, "bootstrap_ci_lo": -0.0487869129611387, "bootstrap_ci_hi": 0.0356375434341357, "user_level_p": null, "fdr_q": 0.6605183025729833, "significant_fdr": 0}], "clusters": [{"cluster": 0, "size": 90672, "mean_event_count": 3.108853890947591, "mean_page_view_events": 1.0049739721192872, "mean_view_item_events": 0.0527946885477324, "mean_select_item_events": 0.0004632080465854, "mean_add_to_cart_events": 0.0006065819657667, "mean_scroll_events": 0.0656873125110287, "mean_user_engagement_events": 0.2651424916181401, "mean_view_search_results_events": 0.0037166931356979, "mean_engagement_time_msec": 17.726663137462502, "purchase_rate": 1.1028763013940355e-05, "checkout_rate": 4.411505205576143e-05, "cart_rate": 0.0003970354685018, "view_rate": 0.0470487030174695, "cluster_desc": "minimal engagement (site-only)"}, {"cluster": 1, "size": 49939, "mean_event_count": 25.93590180019624, "mean_page_view_events": 8.386111055487696, "mean_view_item_events": 2.482648831574521, "mean_select_item_events": 0.1535673521696469, "mean_add_to_cart_events": 0.1500831013836881, "mean_scroll_events": 3.993151645006909, "mean_user_engagement_events": 7.1906325717375195, "mean_view_search_results_events": 0.0, "mean_engagement_time_msec": 201210.84711347843, "purchase_rate": 0.0352830453152846, "checkout_rate": 0.0972786799895873, "cart_rate": 0.1001021245920022, "view_rate": 0.6773063137027173, "cluster_desc": "product browser"}, {"cluster": 2, "size": 195410, "mean_event_count": 5.978557903894376, "mean_page_view_events": 1.804789928867509, "mean_view_item_events": 0.1490507138836292, "mean_select_item_events": 0.0041451307507292, "mean_add_to_cart_events": 0.0082646742746021, "mean_scroll_events": 0.6063405148150044, "mean_user_engagement_events": 1.220346962796172, "mean_view_search_results_events": 0.0004247479658154, "mean_engagement_time_msec": 23862.064049946268, "purchase_rate": 1.0234890742541323e-05, "checkout_rate": 8.187912594033059e-05, "cart_rate": 0.0066424440919093, "view_rate": 0.1135970523514661, "cluster_desc": "light site browser"}, {"cluster": 3, "size": 13617, "mean_event_count": 33.84174194022178, "mean_page_view_events": 11.44554600866564, "mean_view_item_events": 3.858999779687155, "mean_select_item_events": 0.1354923992068737, "mean_add_to_cart_events": 0.1135345523977381, "mean_scroll_events": 2.8985092164206505, "mean_user_engagement_events": 10.16435338180216, "mean_view_search_results_events": 1.6057868840420064, "mean_engagement_time_msec": 191805.7668355732, "purchase_rate": 0.0211500330469266, "checkout_rate": 0.0983329661452596, "cart_rate": 0.0686641697877653, "view_rate": 0.45832415363149, "cluster_desc": "deep site browser"}, {"cluster": 4, "size": 10491, "mean_event_count": 103.84062529787435, "mean_page_view_events": 31.644552473548757, "mean_view_item_events": 16.740634829854162, "mean_select_item_events": 1.9674959489085884, "mean_add_to_cart_events": 4.559336574206463, "mean_scroll_events": 12.367553140787342, "mean_user_engagement_events": 28.473072157087028, "mean_view_search_results_events": 0.3704127347250023, "mean_engagement_time_msec": 763387.7992565056, "purchase_rate": 0.2664188351920694, "checkout_rate": 0.4660184920407969, "cart_rate": 0.754932799542465, "view_rate": 1.0, "cluster_desc": "cart / checkout engager"}], "model": [{"model": "Baseline (prevalence)", "split": "test", "auc": 0.5, "pr_auc": 0.5207014125669751, "brier": 0.2762165580593153, "precision": 0.0, "recall": 0.0, "f1": 0.0, "tp": 0, "fp": 0, "fn": 1069, "tn": 984}, {"model": "Baseline (device-only LR)", "split": "test", "auc": 0.5224518393453346, "pr_auc": 0.5324940881907783, "brier": 0.2759002147003767, "precision": 0.0, "recall": 0.0, "f1": 0.0, "tp": 0, "fp": 0, "fn": 1069, "tn": 984}, {"model": "Logistic regression", "split": "test", "auc": 0.6203436461399225, "pr_auc": 0.6299022839426613, "brier": 0.2478030106957603, "precision": 0.6386138613861386, "recall": 0.4826941066417212, "f1": 0.5498135322322855, "tp": 516, "fp": 292, "fn": 553, "tn": 692}, {"model": "Decision tree (depth 5)", "split": "test", "auc": 0.6443840455710452, "pr_auc": 0.6265315675000569, "brier": 0.237992323837514, "precision": 0.6052202283849919, "recall": 0.6941066417212348, "f1": 0.6466230936819173, "tp": 742, "fp": 484, "fn": 327, "tn": 500}], "capacity": [{"capacity": 0.1, "targeted": 205, "precision": 0.7121951219512195, "recall": 0.1365762394761459, "lift": 1.36776107143672, "eligible_volume": 2053, "model": "Logistic"}, {"capacity": 0.1, "targeted": 205, "precision": 0.6780487804878049, "recall": 0.1300280636108512, "lift": 1.302183485819891, "eligible_volume": 2053, "model": "Tree"}, {"capacity": 0.2, "targeted": 410, "precision": 0.6585365853658537, "recall": 0.2525724976613657, "lift": 1.2647105797531315, "eligible_volume": 2053, "model": "Logistic"}, {"capacity": 0.2, "targeted": 410, "precision": 0.6853658536585366, "recall": 0.2628624883068288, "lift": 1.316235825594926, "eligible_volume": 2053, "model": "Tree"}], "capacity_abandon": [{"capacity": 0.1, "targeted": 205, "precision": 0.6682926829268293, "recall": 0.1392276422764227, "lift": 1.3943139004560778, "eligible_volume": 2053, "model": "Logistic"}, {"capacity": 0.1, "targeted": 205, "precision": 0.7024390243902439, "recall": 0.1463414634146341, "lift": 1.4655562165377751, "eligible_volume": 2053, "model": "Tree"}, {"capacity": 0.2, "targeted": 410, "precision": 0.6, "recall": 0.25, "lift": 1.2518292682926828, "eligible_volume": 2053, "model": "Logistic"}, {"capacity": 0.2, "targeted": 410, "precision": 0.6560975609756098, "recall": 0.2733739837398374, "lift": 1.368870216141186, "eligible_volume": 2053, "model": "Tree"}], "coef": [{"feature": "pre_engagement_ms", "coefficient": 0.848041922079342, "odds_ratio": 2.3350701233409845, "mle_coefficient": 1.8575215060553052, "mle_odds_ratio": 6.407835292738298, "se": 0.1161905126434049, "ci_lo": 1.6297922859289855, "ci_hi": 2.085250726181625, "p_value": 1.5778510998006472e-57, "label": "Pre-checkout engagement time"}, {"feature": "prior_sessions_30d", "coefficient": 0.3256452627533199, "odds_ratio": 1.384923997598322, "mle_coefficient": 0.3573935674745262, "mle_odds_ratio": 1.4295984025822142, "se": 0.0404510034425252, "ci_lo": 0.278111057588671, "ci_hi": 0.4366760773603814, "p_value": 9.990028991628996e-19, "label": "Prior sessions (30d)"}, {"feature": "pre_cart_events", "coefficient": 0.240165114871539, "odds_ratio": 1.2714590697914905, "mle_coefficient": 0.2111998265312193, "mle_odds_ratio": 1.2351591479707305, "se": 0.0359588978516982, "ci_lo": 0.1407216818181359, "ci_hi": 0.2816779712443026, "p_value": 4.270300382561795e-09, "label": "Pre-checkout cart events"}, {"feature": "prior_checkout_sessions_30d", "coefficient": 0.1350528314732486, "odds_ratio": 1.1445972535131423, "mle_coefficient": 0.1715485527760091, "mle_odds_ratio": 1.187141780361996, "se": 0.0457080270435693, "ci_lo": 0.0819624659662302, "ci_hi": 0.2611346395857879, "p_value": 0.0001746343542191, "label": "Prior checkout sessions (30d)"}, {"feature": "prior_purchase_sessions_30d", "coefficient": 0.1051573993318501, "odds_ratio": 1.1108854492230535, "mle_coefficient": 0.0951710018628301, "mle_odds_ratio": 1.0998469149176362, "se": 0.0456250675934435, "ci_lo": 0.0057475125874751, "ci_hi": 0.184594491138185, "p_value": 0.0369843594660544, "label": "Prior purchase sessions (30d)"}, {"feature": "pre_item_views", "coefficient": -0.201316184259293, "odds_ratio": 0.8176538613975828, "mle_coefficient": -0.1860465098668184, "mle_odds_ratio": 0.8302349799656038, "se": 0.0894795701436168, "ci_lo": -0.3614232447004329, "ci_hi": -0.010669775033204, "p_value": 0.0375983683178321, "label": "Pre-checkout item views"}, {"feature": "pre_checkout_seconds", "coefficient": 0.162422059817126, "odds_ratio": 1.176356629424785, "mle_coefficient": -0.2979667940478286, "mle_odds_ratio": 0.7423259889798071, "se": 0.0955879601752971, "ci_lo": -0.48531575334706, "ci_hi": -0.1106178347485973, "p_value": 0.0018257763433877, "label": "Pre-checkout seconds"}, {"feature": "pre_page_views", "coefficient": -0.6757554186747838, "odds_ratio": 0.5087719395793944, "mle_coefficient": -1.244030116744711, "mle_odds_ratio": 0.2882203126690682, "se": 0.0987156978898285, "ci_lo": -1.4375093293175116, "ci_hi": -1.0505509041719103, "p_value": 2.054640492743471e-36, "label": "Pre-checkout page views"}], "priority": [{"id": "F3", "name": "Top-of-funnel product discovery", "stage": "Session\u2192View item", "target_segment": "site-only sessions (never view a product)", "affected_sessions": 283109, "affected_subsegment": 360129, "progression_gap": 0.7861, "evidence_strength": 3, "actionability": 3, "estimated_effort": 5, "priority_score": 0.7547384806973848, "evidence_src": "D2 funnel + D4 minimal/light clusters", "recommended_owner": "UX / Product"}, {"id": "F4", "name": "Product consideration gap", "stage": "View item\u2192Add to cart", "target_segment": "product viewers who never add to cart", "affected_sessions": 61847, "affected_subsegment": 77020, "progression_gap": 0.803, "evidence_strength": 3, "actionability": 4, "estimated_effort": 3, "priority_score": 0.6446141238886789, "evidence_src": "D2 funnel (19.7% view\u2192cart, nested)", "recommended_owner": "E-commerce Manager"}, {"id": "F1", "name": "New-user checkout abandonment", "stage": "Checkout\u2192Purchase", "target_segment": "first-time (first observed session) checkout sessions", "affected_sessions": 6529, "affected_subsegment": 6529, "progression_gap": 0.2818, "evidence_strength": 5, "actionability": 5, "estimated_effort": 3, "priority_score": 0.553498946607907, "evidence_src": "D2 funnel + D3 H4 (significant, +28.2pp)", "recommended_owner": "UX / Product"}, {"id": "F2", "name": "Checkout abandonment (overall)", "stage": "Checkout\u2192Purchase", "target_segment": "all sessions reaching checkout", "affected_sessions": 6258, "affected_subsegment": 11106, "progression_gap": 0.5635, "evidence_strength": 4, "actionability": 4, "estimated_effort": 4, "priority_score": 0.5409620056129388, "evidence_src": "D2 funnel (43.7% checkout\u2192purchase, 6,258 abandoners)", "recommended_owner": "E-commerce Manager"}, {"id": "F5", "name": "First-checkout risk triage", "stage": "Checkout\u2192Purchase", "target_segment": "high-abandonment-risk first-checkout sessions (D5 model)", "affected_sessions": 1110, "affected_subsegment": 11106, "progression_gap": 0.2231404369572189, "evidence_strength": 3, "actionability": 5, "estimated_effort": 2, "priority_score": 0.4704510586265371, "evidence_src": "D5 abandonment view (Tree: top-10% precision 70.2% vs 47.9% baseline, lift 1.47x; model selected on validation)", "recommended_owner": "Performance Marketing / CRM"}], "priority_weights": {"dimensions": ["volume", "gap", "evidence", "actionability", "effort"], "labels": {"volume": "Affected volume", "gap": "Progression gap", "evidence": "Evidence strength", "actionability": "Actionability", "effort": "Effort (inverted)"}, "presets": {"base": {"volume": 0.25, "gap": 0.25, "evidence": 0.2, "actionability": 0.2, "effort": 0.1}, "evidence-heavy": {"volume": 0.15, "gap": 0.15, "evidence": 0.4, "actionability": 0.2, "effort": 0.1}, "volume-heavy": {"volume": 0.4, "gap": 0.2, "evidence": 0.15, "actionability": 0.15, "effort": 0.1}, "actionability-heavy": {"volume": 0.15, "gap": 0.15, "evidence": 0.15, "actionability": 0.4, "effort": 0.15}}}, "value": {"total_revenue": 362165.0, "mean_order_value": 74.70400165016501, "median_order_value": 48.0, "new": {"purchase_sessions": 2090, "aov_mean": 68.86363636363636, "aov_median": 47.0, "checkout_sessions": 6529, "revenue_per_checkout": 22.04395772706387}, "returning": {"purchase_sessions": 2758, "aov_mean": 79.12980420594634, "aov_median": 50.0, "checkout_sessions": 4577, "revenue_per_checkout": 47.6818876993664}, "device_aov": {"desktop": 75.96034921789742, "mobile": 73.56791979949875}}, "sensitivity": {"weight_sets": ["base", "evidence-heavy", "volume-heavy", "actionability-heavy"], "labels": {"base": "Base weights", "evidence-heavy": "Evidence-heavy", "volume-heavy": "Volume-heavy", "actionability-heavy": "Actionability-heavy"}, "rankings": {"base": [{"candidate": "F3", "candidate_name": "Top-of-funnel product discovery", "score": 0.7547384806973848}, {"candidate": "F4", "candidate_name": "Product consideration gap", "score": 0.6446141238886789}, {"candidate": "F1", "candidate_name": "New-user checkout abandonment", "score": 0.553498946607907}, {"candidate": "F2", "candidate_name": "Checkout abandonment (overall)", "score": 0.5409620056129388}, {"candidate": "F5", "candidate_name": "First-checkout risk triage", "score": 0.4704510586265371}], "evidence-heavy": [{"candidate": "F1", "candidate_name": "New-user checkout abandonment", "score": 0.7160993679647443}, {"candidate": "F3", "candidate_name": "Top-of-funnel product discovery", "score": 0.6768430884184309}, {"candidate": "F4", "candidate_name": "Product consideration gap", "score": 0.6427684743332074}, {"candidate": "F2", "candidate_name": "Checkout abandonment (overall)", "score": 0.6285772033677633}, {"candidate": "F5", "candidate_name": "First-checkout risk triage", "score": 0.5622706351759222}], "volume-heavy": [{"candidate": "F3", "candidate_name": "Top-of-funnel product discovery", "score": 0.7957907845579079}, {"candidate": "F4", "candidate_name": "Product consideration gap", "score": 0.5573825982218863}, {"candidate": "F1", "candidate_name": "New-user checkout abandonment", "score": 0.4394115150707831}, {"candidate": "F2", "candidate_name": "Checkout abandonment (overall)", "score": 0.4291905165772151}, {"candidate": "F5", "candidate_name": "First-checkout risk triage", "score": 0.3771449971755056}], "actionability-heavy": [{"candidate": "F1", "candidate_name": "New-user checkout abandonment", "score": 0.6960993679647441}, {"candidate": "F4", "candidate_name": "Product consideration gap", "score": 0.6827684743332073}, {"candidate": "F3", "candidate_name": "Top-of-funnel product discovery", "score": 0.6568430884184309}, {"candidate": "F5", "candidate_name": "First-checkout risk triage", "score": 0.6522706351759222}, {"candidate": "F2", "candidate_name": "Checkout abandonment (overall)", "score": 0.6085772033677632}]}}, "drift": [{"month": "1", "sessions": 2053, "purchase_rate": 0.5207014125669751, "abandon_rate": 0.4792985874330249, "partition": "test"}, {"month": "11", "sessions": 4392, "purchase_rate": 0.3574681238615665, "abandon_rate": 0.6425318761384335, "partition": "train"}, {"month": "12", "sessions": 4272, "purchase_rate": 0.4850187265917603, "abandon_rate": 0.5149812734082397, "partition": "validation"}, {"month": "all", "sessions": 10717, "purchase_rate": 0.4395819725669497, "abandon_rate": 0.5604180274330504, "partition": "overall"}], "rec3_robustness": {"diff_pp": 1.17, "ci_lo_pp": -1.18, "ci_hi_pp": 4.21, "n_boot": 2000}, "experiments": [{"id": "R1", "title": "First-time checkout guidance", "stage": "F1 \u00b7 Checkout \u2192 Purchase", "target": "First-time (first observed session) checkout sessions \u2014 6,529 sessions", "evidence": "New users complete checkout at 32.0% vs 60.2% for returning (+28.2 pp, q < 0.001). Median order value $47 vs $50 \u2014 the gap is completion, not basket size.", "hypothesis": "First-time users benefit from additional checkout support or reassurance \u2014 a hypothesis about why the gap exists, not an established cause.", "intervention": "Non-intrusive first-time checkout guidance (clearer shipping/return signals, or a reassurance step).", "owner": "UX / Product", "primary_metric": "New-user checkout completion", "guardrails": ["Session duration", "checkout exit rate", "support-contact rate", "average order value"], "validation": "A/B test \u2014 user-level randomisation at checkout entry", "evidence_short": "New users complete checkout at 32.0% vs 60.2% for returning \u2014 +28.2 pp, the strongest FDR-surviving effect.", "test_short": "A/B \u2014 non-intrusive first-time checkout guidance shown at checkout entry.", "feasibility": "Needs a reliable first-session flag. The +3 pp MDE requires \u22483.6 months at the historical run-rate (\u22487.4 at the Jan rate) \u2014 plan around the steep traffic decline before launch.", "sizing": [{"mde": "+3 pp", "per_arm": "3,885", "total": "7,770", "duration": "\u2248 3.6 mo (historical avg) / \u2248 7.4 mo (Jan run-rate)"}, {"mde": "+5 pp", "per_arm": "1,418", "total": "2,836", "duration": "\u2248 1.3 mo / \u2248 2.7 mo"}]}, {"id": "R2", "title": "Product consideration optimisation", "stage": "F4 \u00b7 View \u2192 Cart", "target": "Product viewers who never add to cart \u2014 61,847 sessions", "evidence": "80.3% of product-viewing sessions never add to cart (view \u2192 cart = 19.7%).", "hypothesis": "Product-page content, CTA clarity, stock visibility or shipping information influences the view-to-cart decision \u2014 no single cause is claimed.", "intervention": "Product-page experiments on CTA, content, stock visibility or shipping information.", "owner": "E-commerce Manager", "primary_metric": "View \u2192 add-to-cart rate", "guardrails": ["Average order value", "page depth", "bounce"], "validation": "A/B test on product-detail pages", "evidence_short": "80.3% of product-viewing sessions never add to cart (view \u2192 cart = 19.7%).", "test_short": "A/B on product-detail pages \u2014 CTA, content, stock/shipping information.", "feasibility": "Sample size not pre-estimated \u2014 it depends on the variant and the assumed lift; AOV and bounce guardrails are essential because content changes can trade conversion for value.", "sizing": []}, {"id": "R3", "title": "High-risk checkout triage", "stage": "F2 + F5 \u00b7 Checkout \u2192 Purchase", "target": "First-checkout sessions flagged high-abandonment-risk by the D5 model (top ~10%, \u2248 1,110 sessions)", "evidence": "56.3% of checkout sessions abandon; the validation-selected tree flags the top-10% highest-risk at 70.2% precision (vs 47.9% baseline, lift 1.47\u00d7).", "hypothesis": "Targeted, non-intrusive checkout support for high-risk sessions reduces abandonment without harming experience.", "intervention": "Targeted, non-interruptive support for checkout sessions the model flags as high-risk. The model selects who to help, not why they abandon.", "owner": "E-commerce Manager / CRM", "primary_metric": "Checkout completion among targeted sessions", "guardrails": ["Interruption rate", "unsubscribe rate", "average order value"], "validation": "A/B test \u2014 top-decile risk sessions vs control", "evidence_short": "56.3% of checkout sessions abandon; the validation-selected tree flags the top-10% highest-risk at 70.2% precision (lift 1.47\u00d7).", "test_short": "A/B \u2014 non-intrusive help for checkout sessions the model flags as high-risk.", "feasibility": "The flagged population is small (~1,110 top-10% sessions), so a decisive test needs a long window or wider (top-20%) capacity; the model is a triage signal, not a causal rule.", "sizing": [{"mde": "+5 pp", "per_arm": "1,372", "total": "2,744", "duration": "\u2248 7.7 mo (top-10% capacity) / \u2248 3.8 mo (top-20%)"}]}]};
+
+/* ---------- helpers ---------- */
+const $  = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+const cssVar = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const fmtInt  = n => (n == null ? '—' : Number(n).toLocaleString('en-US'));
+const fmtPct  = (v, d=1) => (v == null ? '—' : (v*100).toFixed(d) + '%');
+const fmtPp   = (v, d=1) => (v == null ? '—' : (v>0?'+':'') + (v*100).toFixed(d) + ' pp');
+const fmtUSD  = v => '$' + Number(v).toLocaleString('en-US', {maximumFractionDigits:0});
+const fmtP    = v => (v == null ? '—' : (v === 0 || v < 0.001 ? 'p < 0.001' : 'p = ' + Number(v).toFixed(3)));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const reducedMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- flash / number transition helpers ---------- */
+function flashEl(el, cls){
+  if (!el) return;
+  if (cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(()=>el.classList.remove(cls), 1600); }
+  else { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); setTimeout(()=>el.classList.remove('flash'), 2400); }
+}
+function setNum(el, text, animate){
+  if (!el) return;
+  if (el.textContent !== text){
+    el.textContent = text;
+    if (animate && !reducedMotion()) flashEl(el, 'num-flash');
+  }
+}
+
+/* ---------- theme ---------- */
+const THEME_KEY = 'm2ark-theme';
+function currentTheme(){ return document.documentElement.getAttribute('data-theme') || 'light'; }
+function setTheme(t){
+  document.documentElement.setAttribute('data-theme', t);
+  try { localStorage.setItem(THEME_KEY, t); } catch(e){}
+  $('#theme-label').textContent = t === 'dark' ? 'Dark' : 'Light';
+  renderActive(); /* re-render charts + selections with new palette */
+}
+
+/* ---------- plotly ---------- */
+function plotTheme(){
+  const f = v => cssVar(v);
+  return {
+    paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'rgba(0,0,0,0)',
+    font:{family:'IBM Plex Sans, sans-serif', size:12, color:f('--ink-2')},
+    colorway:[f('--accent'), f('--brick'), f('--amber'), f('--steel'), f('--plum')],
+    margin:{l:8, r:8, t:8, b:8},
+  };
+}
+const PLOT_CONFIG = {responsive:true, displayModeBar:false, scrollZoom:false};
+function draw(id, traces, layout){
+  /* react = newPlot on first paint, in-place update on theme re-render (no
+     "already a graph" error when setTheme() re-runs the active renderer). */
+  Plotly.react(id, traces, Object.assign({}, plotTheme(), layout), PLOT_CONFIG);
+}
+function redraw(id, traces, layout){ draw(id, traces, layout); }
+
+/* ---------- canonical D6 priority scoring (prioritisation.py `score`) ----------
+   Normalisation per dimension:
+     volume -> affected_sessions / max(affected_sessions)
+     gap    -> progression_gap / max(progression_gap)
+     evidence / actionability -> raw / 5
+     effort -> (6 - estimated_effort) / 5      (lower effort = higher score)
+   priority_score = Σ(weight_d × normalised_d), weights normalised to sum to 1.
+   DO NOT invent a new formula — this mirrors src/prioritisation.py exactly. */
+const PRI = Object.fromEntries(DATA.priority.map(p=>[p.id,p]));
+const STATS = Object.fromEntries(DATA.stats.map(s=>[s.hypothesis_id,s]));
+const EXP = Object.fromEntries(DATA.experiments.map(e=>[e.id,e]));
+const DIMS = DATA.priority_weights.dimensions.map(k => ({key:k, label: DATA.priority_weights.labels[k]}));
+const PRESETS = DATA.priority_weights.presets;
+const SCENARIO_LABEL = {base:'Report baseline', 'evidence-heavy':'Evidence-heavy', 'volume-heavy':'Volume-heavy', 'actionability-heavy':'Actionability-heavy'};
+const DIM_HINTS = {
+  volume:'Sessions the friction touches',
+  gap:'Conversion shortfall at the stage',
+  evidence:'Statistical / model support',
+  actionability:'Concrete, testable change',
+  effort:'Cost to implement (inverted)',
+};
+const maxVol = Math.max(...DATA.priority.map(p=>p.affected_sessions));
+const maxGap = Math.max(...DATA.priority.map(p=>p.progression_gap));
+const NORMS = DATA.priority.map(p => ({
+  id:p.id,
+  vol_norm:p.affected_sessions/maxVol,
+  gap_norm:p.progression_gap/maxGap,
+  evidence_norm:p.evidence_strength/5,
+  actionability_norm:p.actionability/5,
+  effort_norm:(6-p.estimated_effort)/5,
+}));
+function presetRaw(key){ const p = PRESETS[key]; return { volume:Math.round(p.volume*100), gap:Math.round(p.gap*100), evidence:Math.round(p.evidence*100), actionability:Math.round(p.actionability*100), effort:Math.round(p.effort*100) }; }
+function scoreRows(raw){
+  const sum = (raw.volume + raw.gap + raw.evidence + raw.actionability + raw.effort) || 1; /* all-zero → flat, no NaN */
+  const w = { volume:raw.volume/sum, gap:raw.gap/sum, evidence:raw.evidence/sum, actionability:raw.actionability/sum, effort:raw.effort/sum };
+  const pct = { volume:Math.round(w.volume*100), gap:Math.round(w.gap*100), evidence:Math.round(w.evidence*100), actionability:Math.round(w.actionability*100), effort:Math.round(w.effort*100) };
+  const rows = NORMS.map(n => {
+    const score = w.volume*n.vol_norm + w.gap*n.gap_norm + w.evidence*n.evidence_norm + w.actionability*n.actionability_norm + w.effort*n.effort_norm;
+    return { id:n.id, score:score };
+  });
+  rows.sort((a,b)=>b.score-a.score);
+  rows.forEach((r,i)=> r.rank = i+1);
+  return { w, pct, rows, scoreMap:Object.fromEntries(rows.map(r=>[r.id,r.score])), rankMap:Object.fromEntries(rows.map(r=>[r.id,r.rank])) };
+}
+const BASE_RESULT = scoreRows(presetRaw('base'));
+const BASE_TOP = BASE_RESULT.rows[0].id;
+
+/* ---------- application state (cross-view) ---------- */
+const S = {
+  view:0,
+  friction:null,      // 'F3'|'F4'|'F2'
+  transition:null,    // 0..3 (Session→View, View→Cart, Cart→Checkout, Checkout→Purchase)
+  hypothesis:null,    // 'H1'..'H6'
+  predDirection:'purchase', // 'purchase'|'abandon'
+  capacity:0.1,       // 0.1|0.2
+  weights:presetRaw('base'),
+  expandedRec:null,   // 'R1'|'R2'|'R3'
+  recMde:'+3 pp',     // R1 MDE selector
+};
+let _pendingFlash = null;
+
+/* ---------- URL hash (shareable / reloadable) ---------- */
+function encodeState(){
+  const o = { v:S.view, h:S.hypothesis, t:S.transition, f:S.friction, d:S.predDirection, c:S.capacity,
+    w:[S.weights.volume, S.weights.gap, S.weights.evidence, S.weights.actionability, S.weights.effort],
+    r:S.expandedRec, m:S.recMde };
+  return btoa(JSON.stringify(o)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+function decodeState(){
+  try {
+    const b = location.hash.slice(1).replace(/-/g,'+').replace(/_/g,'/');
+    return JSON.parse(atob(b));
+  } catch(e){ return null; }
+}
+let _urlTimer = null;
+function commitURL(immediate){
+  if (_urlTimer){ clearTimeout(_urlTimer); _urlTimer = null; }
+  const doIt = () => {
+    const h = '#' + encodeState();
+    try { history.replaceState(null, '', h); } catch(e){ try { location.hash = h; } catch(e2){} }
+  };
+  if (immediate) doIt(); else _urlTimer = setTimeout(doIt, 220);
+}
+
+/* ---------- reveal on first load ---------- */
+let booted = false;
+function revealOnce(){
+  if (booted) return; booted = true;
+  const els = $$('.reveal');
+  els.forEach((el, i) => { el.style.transitionDelay = (i*70) + 'ms'; requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('in'))); });
+  setTimeout(()=>document.body.classList.remove('boot'), 1400);
+}
+
+/* ---------- tab navigation ---------- */
+let active = 0;
+const renderers = [];
+function renderActive(){ renderers[active](); }
+
+const TABS = $$('.rail .tab');
+function settleFlash(){
+  if (!_pendingFlash) return;
+  const fn = _pendingFlash; _pendingFlash = null;
+  setTimeout(()=>{ const el = fn(); if (el){ flashEl(el); el.scrollIntoView({block:'nearest', behavior: reducedMotion()?'auto':'smooth'}); } }, 260);
+}
+function activate(n, focus){
+  active = n; S.view = n;
+  TABS.forEach((t, i) => { const sel = i === n; t.setAttribute('aria-selected', String(sel)); t.tabIndex = sel ? 0 : -1; });
+  $$('.view').forEach(v => { v.hidden = (v.id !== 'view-' + n); });
+  renderers[n]();
+  settleFlash();
+  commitURL();
+  const el = $('#view-' + n);
+  el.classList.remove('view-anim'); void el.offsetWidth; el.classList.add('view-anim');
+  if (focus) TABS[n].focus();
+  /* Reveal once on first render (whichever view we boot into); afterwards,
+     ensure freshly-rendered reveal elements are immediately visible. */
+  if (!booted) revealOnce(); else $$('.reveal').forEach(el => el.classList.add('in'));
+}
+function goTo(n, ctx, flashFn){
+  Object.assign(S, ctx || {});
+  _pendingFlash = flashFn || null;
+  activate(n, false);
+  window.scrollTo({top:0, behavior:'auto'});
+}
+
+TABS.forEach((t, i) => {
+  t.addEventListener('click', () => activate(i, false));
+  t.addEventListener('keydown', e => {
+    let next = null;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (i + 1) % TABS.length;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (i - 1 + TABS.length) % TABS.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = TABS.length - 1;
+    if (next !== null){ e.preventDefault(); activate(next, true); }
+  });
+});
+
+/* ---------- drawer ---------- */
+$('#evidence-toggle').addEventListener('click', openDrawer);
+$('#drawer-close').addEventListener('click', closeDrawer);
+$('#drawer-backdrop').addEventListener('click', closeDrawer);
+const drawerEl = $('#evidence-drawer');
+const drawerBackdrop = $('#drawer-backdrop');
+const drawerTrigger = $('#evidence-toggle');
+let _drawerReturnFocus = null;
+
+function setBackgroundInert(on){
+  const targets = [$('.shell'), $('.skip-link')].filter(Boolean);
+  const supportsInert = 'inert' in document.createElement('div');
+  targets.forEach(el => {
+    if (supportsInert){ el.inert = on; }
+    else if (on){ el.setAttribute('aria-hidden', 'true'); }
+    else { el.removeAttribute('aria-hidden'); }
+  });
+}
+function drawerFocusables(){
+  return Array.from(drawerEl.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'))
+    .filter(el => !el.hasAttribute('disabled') && el.getClientRects().length > 0);
+}
+function openDrawer(){
+  _drawerReturnFocus = (document.activeElement && document.activeElement !== document.body) ? document.activeElement : drawerTrigger;
+  drawerEl.classList.add('open');
+  drawerBackdrop.classList.add('open');
+  setBackgroundInert(true);
+  const closeBtn = $('#drawer-close');
+  (closeBtn || drawerEl).focus();
+}
+function closeDrawer(){
+  drawerEl.classList.remove('open');
+  drawerBackdrop.classList.remove('open');
+  setBackgroundInert(false);
+  if (_drawerReturnFocus && typeof _drawerReturnFocus.focus === 'function') _drawerReturnFocus.focus();
+}
+document.addEventListener('keydown', e => {
+  if (!drawerEl.classList.contains('open')) return;
+  if (e.key === 'Escape'){ e.preventDefault(); closeDrawer(); return; }
+  if (e.key !== 'Tab') return;
+  const focusables = drawerFocusables();
+  if (focusables.length === 0){ e.preventDefault(); return; }
+  const first = focusables[0], last = focusables[focusables.length - 1];
+  const active = document.activeElement;
+  if (e.shiftKey){
+    if (active === first || !drawerEl.contains(active)){ e.preventDefault(); last.focus(); }
+  } else {
+    if (active === last || !drawerEl.contains(active)){ e.preventDefault(); first.focus(); }
+  }
+});
+
+$('#theme-toggle').addEventListener('click', () => setTheme(currentTheme() === 'dark' ? 'light' : 'dark'));
+$('#theme-label').textContent = currentTheme() === 'dark' ? 'Dark' : 'Light';
+
+/* ============================================================
+   VIEW 0 — EXECUTIVE DECISION (control surface)
+   ============================================================ */
+renderers[0] = function(){
+  const m = DATA.meta, f = DATA.funnel;
+  const H4 = STATS.H4;
+  const total = {F3: f.reached[0], F4: f.reached[1], F2: f.reached[3]};
+  const friction = [
+    {id:'F3', n:'01', stage:'Discovery', tr:0, gap:PRI.F3.affected_sessions/total.F3, verb:'never view a product',
+     vol:PRI.F3.affected_sessions, tot:total.F3,
+     sowhat:'The largest absolute loss — 78.6% of sessions end before the first product view.'},
+    {id:'F4', n:'02', stage:'Consideration', tr:1, gap:PRI.F4.affected_sessions/total.F4, verb:'of viewers never add to cart',
+     vol:PRI.F4.affected_sessions, tot:total.F4,
+     sowhat:'Four in five product viewers leave without a cart event.'},
+    {id:'F2', n:'03', stage:'Checkout', tr:3, gap:PRI.F2.affected_sessions/total.F2, verb:'of checkout sessions abandon',
+     vol:PRI.F2.affected_sessions, tot:total.F2,
+     sowhat:'Among those who commit to checkout, over half do not complete.'},
+  ];
+  const cards = friction.map(c => `
+    <button class="friction-card reveal" data-friction="${c.id}" data-tr="${c.tr}">
+      <div class="stage">${c.n} · ${esc(c.stage)}</div>
+      <div class="gap">${(c.gap*100).toFixed(1)}%</div>
+      <div class="gap-label">${esc(c.verb)}</div>
+      <div class="vol"><b>${fmtInt(c.vol)}</b> of ${fmtInt(c.tot)} sessions</div>
+      <div class="sowhat">${esc(c.sowhat)}</div>
+      <div class="dest">Explore in 02 Journey →</div>
+    </button>`).join('');
+
+  const tests = DATA.experiments.map(e => `
+    <button class="jump-chip" data-recto="${e.id}">
+      <span class="mono" style="color:var(--accent)">${e.id}</span> ${esc(e.title)}
+    </button>`).join('');
+
+  $('#view-0').innerHTML = `
+    <div class="view-head reveal">
+      <div class="eyebrow">Decision brief · EBA 5011 · Google Merchandise Store</div>
+      <h2 class="view-q">Three frictions. Different decisions.</h2>
+      <p class="lede">Where the journey stalls, for whom it stalls, and what to test next — from
+        <b>${fmtInt(m.n_sessions)}</b> reconstructed sessions (Nov 2020 – Jan 2021). Each card is a control: select one to inspect its transition.</p>
+    </div>
+
+    <div class="frictions">${cards}</div>
+
+    <div class="section reveal">
+      <button class="finding" id="finding-h4" aria-label="Strongest supported difference — new vs returning. Examine in diagnosis.">
+        <div class="eyebrow">Strongest supported difference</div>
+        <div class="lbl">Checkout completion — <b>returning vs new</b></div>
+        <div class="big"><span class="del">${(H4.rate_b*100).toFixed(1)}%</span> vs <span class="keep">${(H4.rate_a*100).toFixed(1)}%</span><span class="chip pos">${fmtPp(H4.pp_diff)}</span></div>
+        <div class="lbl" style="margin-top:12px;max-width:64ch">
+          The largest, most robust effect across all six tests (q &lt; 0.001). Returning sessions complete
+          checkout ${fmtPp(H4.pp_diff)} more often — and the gap is <b>completion, not basket size</b>
+          (median order $${DATA.value.returning.aov_median.toFixed(0)} vs $${DATA.value.new.aov_median.toFixed(0)}).
+        </div>
+        <div class="dest">Examine H4 in 03 Diagnosis →</div>
+      </button>
+    </div>
+
+    <div class="section reveal">
+      <div class="section-title"><span class="kicker">Decision tension</span>Scale points upstream; evidence points to first-time checkout</div>
+      <p class="section-sub">Where you look changes what is “#1”. The priority ranking is a weighted score, not a fact.</p>
+      <div class="grid-2">
+        <div class="panel">
+          <div class="eyebrow">Volume-weighted</div>
+          <div class="mono" style="font-size:2rem;font-weight:600;color:var(--brick);margin:8px 0 2px">${(PRI.F3.progression_gap*100).toFixed(1)}% × ${fmtInt(PRI.F3.affected_sessions)}</div>
+          <div class="note" style="margin-top:6px">F3 dominates on reach. It is an upstream discovery workstream spanning traffic relevance, landing-page discovery and merchandising — not a single checkout experiment.</div>
+        </div>
+        <div class="panel">
+          <div class="eyebrow">Evidence-weighted</div>
+          <div class="mono" style="font-size:2rem;font-weight:600;color:var(--accent);margin:8px 0 2px">${fmtPp(H4.pp_diff)}<span style="font-size:13px;color:var(--ink-3)"> q &lt; 0.001</span></div>
+          <div class="note" style="margin-top:6px">F1 “New-user checkout abandonment” carries the strongest, FDR-surviving evidence of any opportunity.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section reveal">
+      <div class="section-title"><span class="kicker">What to test next</span>Three falsifiable recommendations</div>
+      <p class="section-sub">Jump to 05 Action for the full experiment design — hypothesis, primary metric, guardrails and sizing.</p>
+      <div>${tests}</div>
+    </div>`;
+
+  $$('#view-0 .friction-card').forEach(b => b.addEventListener('click', () => {
+    S.friction = b.dataset.friction;
+    goTo(1, {transition:+b.dataset.tr}, () => $('#view-1 .tran-tile[data-tr="'+b.dataset.tr+'"]'));
+  }));
+  $('#finding-h4').addEventListener('click', () => {
+    goTo(2, {hypothesis:'H4'}, () => $('#view-2 [data-hyp="H4"]'));
+  });
+  $$('#view-0 [data-recto]').forEach(b => b.addEventListener('click', () => {
+    goTo(4, {expandedRec:b.dataset.recto}, () => $('#rec-'+b.dataset.recto));
+  }));
+};
+
+/* ============================================================
+   VIEW 1 — JOURNEY (interactive explorer + nested teaching)
+   ============================================================ */
+renderers[1] = function(){
+  const f = DATA.funnel, m = DATA.meta;
+  const sk = f.skip;
+  const fwRate = sk.checkout_without_cart / sk.checkout_total;
+  const poRate = sk.checkout_without_cart_post_onset / sk.checkout_total_post_onset;
+  const viewRate = f.reached[1]/f.reached[0];
+  const cartGiven = f.nested.view_cart/f.nested.view;
+  const coGiven = f.nested.view_cart_checkout/f.nested.view_cart;
+  const pGiven = m.checkout_purchase_rate;
+
+  const TRANS = [
+    {tr:0, a:'Session', b:'View item', stage:'DISCOVERY', num:f.reached[1], den:f.reached[0], drop:f.reached[0]-f.reached[1],
+     interp:'78.6% of sessions never view a single product — the largest absolute loss, concentrated at the top of the funnel.',
+     caveat:'“Sessions” include non-shopping traffic (blog, support, direct exits), so this boundary mixes genuine discovery friction with traffic relevance. Descriptive, not causal.',
+     trace:0},
+    {tr:1, a:'View item', b:'Add to cart', stage:'CONSIDERATION', num:f.nested.view_cart, den:f.nested.view, drop:f.nested.view-f.nested.view_cart,
+     interp:'80.3% of product viewers never add to cart — four in five leave between the product page and the cart.',
+     caveat:'Nested denominator (sessions that viewed a product). No canonical weekly series exists for this step in the source table, so the weekly chart is not highlighted for it.',
+     trace:-1},
+    {tr:2, a:'Add to cart', b:'Begin checkout', stage:'CHECKOUT (nested)', num:f.nested.view_cart_checkout, den:f.nested.view_cart, drop:f.nested.view_cart-f.nested.view_cart_checkout,
+     interp:'39.3% of cart sessions (in the view chain) also begin checkout — once the cart-stage instrumentation gap is handled.',
+     caveat:'Nested denominator. This is the one transition where the naive ratio misleads — see the “why not 73%?” teaching below.',
+     trace:1},
+    {tr:3, a:'Begin checkout', b:'Purchase', stage:'CHECKOUT', num:f.reached[4], den:f.reached[3], drop:f.reached[3]-f.reached[4],
+     interp:'43.7% of checkout sessions purchase — 56.3% abandon after committing to checkout.',
+     caveat:'Stage-reach ratio (4,848 / 11,106). Three purchase sessions lack a same-session begin_checkout event (direct purchase); the strict both-flags variant is 43.63%.',
+     trace:2},
+  ];
+
+  const tiles = TRANS.map(t => {
+    const rate = t.num/t.den;
+    return `<button class="tran-tile" data-tr="${t.tr}" aria-pressed="false">
+      <div class="stage-tag">${esc(t.stage)}</div>
+      <div class="tt-label">${esc(t.a)} → ${esc(t.b)}</div>
+      <div class="tt-rate">${(rate*100).toFixed(1)}%</div>
+      <div class="tt-drop">${((1-rate)*100).toFixed(1)}% drop · ${fmtInt(t.drop)}</div>
+    </button>`;
+  }).join('');
+
+  const allCart = f.reached[2];
+  const nestedCart = f.nested.view_cart;
+  const nestedCheckout = f.nested.view_cart_checkout;
+  const naive = f.reached[3]/allCart;
+  const nested = nestedCheckout/nestedCart;
+
+  $('#view-1').innerHTML = `
+    <div class="view-head reveal">
+      <div class="eyebrow">02 · Journey</div>
+      <h2 class="view-q">Where does the journey lose momentum?</h2>
+      <p class="lede">Select a transition to inspect its denominator, drop-off and interpretation. The cart→checkout step carries the one instrument caveat that changes how the middle of the funnel reads.</p>
+    </div>
+
+    <div class="section reveal">
+      <div class="section-title">Stage reach — presence, not a funnel</div>
+      <p class="section-sub">How many sessions reach each stage. The bars are honest counts; the drop between adjacent bars is the friction, not a forced narrowing.</p>
+      <div class="panel"><div class="plot-wrap" id="reach"></div></div>
+    </div>
+
+    <div class="section reveal">
+      <div class="section-title">Stage-to-stage conversion — select a transition</div>
+      <p class="section-sub">Each transition is measured only among sessions that reached the prior stage. Selecting one emphasises it and updates the detail panel and weekly series below.</p>
+      <div class="trans-grid">${tiles}</div>
+      <div class="detail" id="tran-detail" aria-live="polite"></div>
+    </div>
+
+    <div class="section reveal">
+      <div class="section-title"><span class="kicker">Nested denominator</span>Why is cart → checkout 39.3%, not 73%?</div>
+      <div class="teaching">
+        <p class="note" style="margin-top:0">The funnel stages are <b>not strictly nested</b>: many checkout sessions never logged a same-session <code>add_to_cart</code> event. Reading the naive ratio would silently assume they did.</p>
+        <div class="flow">
+          <div class="step"><div class="k">Observed cart sessions</div><div class="v">${fmtInt(allCart)}</div><div class="s">all sessions with add_to_cart</div></div>
+          <div class="arrow">→</div>
+          <div class="step"><div class="k">Cart also reaching checkout</div><div class="v">${fmtInt(nestedCheckout)}</div><div class="s">nested in the view chain</div></div>
+          <div class="arrow">→</div>
+          <div class="step"><div class="k">Nested conversion</div><div class="v" style="color:var(--accent)">${(nested*100).toFixed(1)}%</div><div class="s">${fmtInt(nestedCheckout)} / ${fmtInt(nestedCart)}</div></div>
+        </div>
+        <p class="note">
+          <span class="naive">Naive: ${fmtInt(f.reached[3])} / ${fmtInt(allCart)} = ${(naive*100).toFixed(1)}%</span> — <b>invalid</b> for this non-nested event structure.
+          <span class="nested">Nested: ${fmtInt(nestedCheckout)} / ${fmtInt(nestedCart)} = ${(nested*100).toFixed(1)}%</span>
+          (the pairwise alternative over all ${fmtInt(allCart)} cart sessions is ${(nestedCheckout/allCart*100).toFixed(1)}%, an immaterial difference).
+        </p>
+        <details>
+          <summary class="note" style="cursor:pointer;color:var(--accent);margin:8px 0 0">Why the naive ratio is wrong — expand</summary>
+          <p class="note" style="margin-top:8px">
+            ${(fwRate*100).toFixed(1)}% of checkout sessions (${fmtInt(sk.checkout_without_cart)} of ${fmtInt(sk.checkout_total)}) have <b>no same-session add_to_cart event</b>
+            (${(poRate*100).toFixed(1)}% post-onset, ${fmtInt(sk.checkout_without_cart_post_onset)} of ${fmtInt(sk.checkout_total_post_onset)}). The naive ratio
+            ${fmtInt(f.reached[3])} / ${fmtInt(allCart)} implicitly assumes every checkout passed through the cart stage — which is false. The correct nested denominator
+            conditions on a cart event existing in the view chain. This reflects either incomplete add-to-cart tracking or a genuine alternate path (persistent cart / direct checkout),
+            and is reported as a data-quality finding rather than “fixed” by imputation.
+          </p>
+        </details>
+      </div>
+    </div>
+
+    <div class="section reveal">
+      <div class="section-title">Weekly progression</div>
+      <p class="section-sub">The cart→checkout series is gapped before the 16 Nov onset rather than plotted as a spurious spike. Selecting a transition above highlights its series.</p>
+      <div class="panel"><div class="plot-wrap" id="weekly"></div></div>
+    </div>`;
+
+  /* stage reach — horizontal bar */
+  const stages = f.stages.slice().reverse();
+  const reached = f.reached.slice().reverse();
+  const shares = f.reached.map(x => x/f.reached[0]);
+  draw('reach', [{
+    type:'bar', orientation:'h', y:stages, x:reached,
+    marker:{color:stages.map((s,i)=> i===0 ? cssVar('--ink-3') : cssVar('--accent'))},
+    text:reached.map((x,i)=> fmtInt(x) + '  ·  ' + (shares[shares.length-1-i]*100).toFixed(1) + '%'),
+    textposition:'outside', cliponaxis:false,
+  }], {
+    height:300, xaxis:{title:{text:'Sessions reaching stage'}, tickformat:',d'},
+    yaxis:{automargin:true}, showlegend:false,
+    margin:{l:120, r:90, t:10, b:40},
+  });
+
+  /* weekly */
+  const w = DATA.weekly;
+  const wkLabel = s => { const d = new Date(s.slice(0,10) + 'T00:00:00'); return d.toLocaleDateString('en-GB', {day:'numeric', month:'short'}); };
+  const pct = v => (v == null ? null : v*100);
+  const onsetIdx = w.findIndex(x => x.week.slice(0,10) >= '2020-11-16');
+  const preEnd = onsetIdx - 1;
+  draw('weekly', [
+    {x:w.map(x=>wkLabel(x.week)), y:w.map(x=>pct(x.view_rate)), name:'Session → View', mode:'lines+markers', line:{color:cssVar('--steel'), width:2}},
+    {x:w.map(x=>wkLabel(x.week)), y:w.map(x=>pct(x.checkout_given_cart)), name:'Cart → Checkout', mode:'lines+markers', line:{color:cssVar('--accent'), width:2}, connectgaps:false},
+    {x:w.map(x=>wkLabel(x.week)), y:w.map(x=>pct(x.purchase_given_checkout)), name:'Checkout → Purchase', mode:'lines+markers', line:{color:cssVar('--brick'), width:2}},
+  ], {
+    height:330, yaxis:{title:{text:'%'}, ticksuffix:'%'},
+    xaxis:{tickangle:-30, automargin:true},
+    legend:{orientation:'h', y:1.08},
+    shapes: preEnd >= 0 ? [{
+      type:'rect', xref:'x', yref:'paper', x0:wkLabel(w[0].week), x1:wkLabel(w[preEnd].week), y0:0, y1:1,
+      fillcolor:cssVar('--amber-soft'), opacity:0.55, line:{width:0}, layer:'below',
+    }] : [],
+    annotations: preEnd >= 0 ? [{
+      xref:'x', yref:'paper', x:wkLabel(w[Math.floor(preEnd/2)].week), y:1.02, xanchor:'center',
+      text:'add_to_cart tracking not yet live', showarrow:false, font:{size:11, color:cssVar('--amber')},
+    }] : [],
+  });
+
+  /* ---------- transition interaction ---------- */
+  const tilesEl = $$('#view-1 .tran-tile');
+  const detailEl = $('#tran-detail');
+
+  function renderDetail(t){
+    if (t == null){
+      detailEl.innerHTML = '<div class="note" style="margin:0">Select a transition above to inspect its conversion rate, numerator, denominator, drop-off, interpretation and caveat.</div>';
+      return;
+    }
+    const rate = t.num/t.den;
+    detailEl.innerHTML = `
+      <div class="d-head">
+        <span class="d-title">${esc(t.a)} → ${esc(t.b)}</span>
+        <span class="eyebrow">${esc(t.stage)}</span>
+      </div>
+      <div style="display:flex; align-items:baseline; gap:14px; flex-wrap:wrap">
+        <span class="d-rate">${(rate*100).toFixed(1)}%</span>
+        <span class="d-frac">${fmtInt(t.num)} / ${fmtInt(t.den)} sessions</span>
+      </div>
+      <div class="d-drop">${((1-rate)*100).toFixed(1)}% drop-off — ${fmtInt(t.drop)} sessions affected</div>
+      <div class="d-interp">${esc(t.interp)}</div>
+      <div class="d-caveat"><b>Caveat:</b> ${esc(t.caveat)}</div>`;
+  }
+
+  function applyTransitionSel(){
+    const t = (S.transition == null) ? null : TRANS.find(x=>x.tr===S.transition);
+    tilesEl.forEach(el => {
+      const on = t && +el.dataset.tr === t.tr;
+      el.setAttribute('aria-pressed', String(on));
+      el.classList.toggle('is-selected', on);
+      el.classList.toggle('is-dim', !!t && !on);
+    });
+    renderDetail(t);
+    /* highlight weekly trace */
+    if (t && t.trace >= 0){
+      for (let i=0;i<3;i++) Plotly.restyle('weekly', {opacity:i===t.trace?1:0.35, 'line.width':i===t.trace?3:1.5}, [i]);
+    } else {
+      for (let i=0;i<3;i++) Plotly.restyle('weekly', {opacity:1, 'line.width':2}, [i]);
+    }
+  }
+
+  tilesEl.forEach(el => el.addEventListener('click', () => {
+    const tr = +el.dataset.tr;
+    S.transition = (S.transition === tr) ? null : tr; /* tap again to deselect */
+    applyTransitionSel();
+    commitURL();
+  }));
+
+  applyTransitionSel();
+};
+
+/* ============================================================
+   VIEW 2 — DIAGNOSIS (explorable forest plot)
+   ============================================================ */
+renderers[2] = function(){
+  const H3 = STATS.H3, H4 = STATS.H4, H1 = STATS.H1, H5 = STATS.H5, H6 = STATS.H6;
+
+  const labelOf = s => {
+    const fam = {device:'Device', history:'Returning vs new', channel:'CPC vs organic'}[s.family] || s.family;
+    const q = s.business_question;
+    if (q.includes('checkout completion') || q.includes('complete checkout')) return fam + ' · checkout completion';
+    if (q.includes('cart')) return fam + ' · cart → checkout';
+    if (q.includes('purchase') || q.includes('underperform')) return fam + ' · purchase';
+    return fam;
+  };
+  const IMPLICATIONS = {
+    H1:'No meaningful device difference on purchase — optimisation effort should not be split by device.',
+    H2:'Checkout completion does not differ by device — device-targeted checkout fixes are unsupported.',
+    H3:'Returning users purchase at ~4× the new-user rate — the history signal runs through the whole funnel.',
+    H4:'Returning users complete checkout +28.2 pp more often — the strongest, most actionable signal (→ Recommendation 1).',
+    H5:'Paid traffic does not significantly underperform organic on purchase — reallocating spend on this basis is unsupported.',
+    H6:'No significant cart→checkout difference by channel, but the CPC cart group is small (565 sessions) and the CI spans ~−4.9 to +3.6 pp — a null due to power, not proof of equality.',
+  };
+
+  const forest = DATA.stats.map(s => ({...s, _label: labelOf(s)}))
+    .sort((a,b) => Math.abs(b.pp_diff) - Math.abs(a.pp_diff));
+  const sigRows = forest.filter(s => +s.significant_fdr === 1);
+  const nsRows  = forest.filter(s => +s.significant_fdr !== 1);
+
+  const forestTrace = (rows, color, symbol) => ({
+    type:'scatter', mode:'markers', x:rows.map(s=>s.pp_diff*100), y:rows.map(s=>s._label),
+    marker:{color, size:10, symbol, line:{width:1, color:cssVar('--ink')}},
+    error_x:{type:'data', symmetric:false,
+      array: rows.map(s=>s.bootstrap_ci_hi*100 - s.pp_diff*100),
+      arrayminus: rows.map(s=>s.pp_diff*100 - s.bootstrap_ci_lo*100)},
+    customdata: rows.map(s=>[s.bootstrap_ci_lo*100, s.bootstrap_ci_hi*100, s.fdr_q==null?'—':(+s.fdr_q).toFixed(3), s.hypothesis_id]),
+    hovertemplate:'<b>%{y}</b><br>Δ = %{x:.2f} pp<br>95% CI [%{customdata[0]:.2f}, %{customdata[1]:.2f}] pp<br>q = %{customdata[2]}<extra></extra>',
+  });
+
+  const clusters = DATA.clusters;
+  const clustRows = clusters.map(c => `
+    <tr><td class="mono">${c.cluster}</td><td>${esc(c.cluster_desc)}</td>
+    <td class="num">${fmtInt(c.size)}</td><td class="num">${fmtPct(c.view_rate,1)}</td>
+    <td class="num">${fmtPct(c.cart_rate,2)}</td><td class="num">${fmtPct(c.purchase_rate,2)}</td></tr>`).join('');
+
+  const listBtns = DATA.stats.map(s => {
+    const lbl = labelOf(s);
+    return `<button data-hyp="${s.hypothesis_id}" aria-pressed="false">${s.hypothesis_id} · ${esc(lbl)} · ${fmtPp(s.pp_diff,2)}</button>`;
+  }).join('');
+
+  $('#view-2').innerHTML = `
+    <div class="view-head reveal">
+      <div class="eyebrow">03 · Diagnosis</div>
+      <h2 class="view-q">For whom is friction stronger?</h2>
+      <p class="lede">Six pre-registered comparisons. Two survive multiple-testing correction — and both point at the same split. Select a point (or a button below) to open its full detail.</p>
+    </div>
+
+    <div class="section reveal">
+      <div class="section-title">Effect size across six comparisons</div>
+      <p class="section-sub">Percentage-point differences with 95% clustered bootstrap intervals. Filled markers survive Benjamini–Hochberg FDR (q &lt; 0.05); open markers are not statistically supported after FDR correction. Click/tap a point, or use the buttons for keyboard access.</p>
+      <div class="panel"><div class="plot-wrap" id="forest"></div></div>
+      <div class="forest-list" role="group" aria-label="Hypothesis list">${listBtns}<button data-hyp="ALL" aria-pressed="false">All hypotheses</button></div>
+      <div class="detail" id="hyp-detail" aria-live="polite" style="margin-top:14px"></div>
+    </div>
+
+    <div class="section reveal">
+      <div class="section-title">The dominant effect: returning vs new</div>
+      <div class="grid-2">
+        <div class="panel">
+          <div class="compare">
+            <div class="side new"><div class="v">${(H4.rate_b*100).toFixed(1)}%</div><div class="l">New · complete checkout</div></div>
+            <div class="mid">checkout<br>completion</div>
+            <div class="side ret"><div class="v">${(H4.rate_a*100).toFixed(1)}%</div><div class="l">Returning · complete checkout</div></div>
+          </div>
+          <div class="stat-row">
+            <div class="stat-cell"><div class="k">Purchase rate (new vs returning)</div><div class="v">${(H3.rate_b*100).toFixed(2)}% vs ${(H3.rate_a*100).toFixed(2)}%</div></div>
+            <div class="stat-cell"><div class="k">Median order value</div><div class="v">$${DATA.value.new.aov_median.toFixed(0)} vs $${DATA.value.returning.aov_median.toFixed(0)}</div></div>
+            <div class="stat-cell"><div class="k">Revenue per checkout</div><div class="v">$${DATA.value.new.revenue_per_checkout.toFixed(2)} vs $${DATA.value.returning.revenue_per_checkout.toFixed(2)}</div></div>
+            <div class="stat-cell"><div class="k">Checkout sessions</div><div class="v">${fmtInt(DATA.value.new.checkout_sessions)} vs ${fmtInt(DATA.value.returning.checkout_sessions)}</div></div>
+          </div>
+          <div class="note">The gap is <b>completion, not basket size</b>: median order is $${DATA.value.new.aov_median.toFixed(0)} vs $${DATA.value.returning.aov_median.toFixed(0)}. New users who reach checkout convert far less often, but those who buy spend similarly.</div>
+        </div>
+        <div class="panel">
+          <div class="eyebrow">Why this is actionable</div>
+          <p style="font-size:14px;color:var(--ink-2);margin:10px 0">It is the strongest effect, it is located at a single screen (checkout), and it has a natural owner (UX / Product). It becomes Recommendation 1 in 05 Action.</p>
+          <button class="jump-chip" data-goto-reco="R1">See Recommendation 1 →</button>
+          <div class="caveat" style="margin-top:12px">
+            <div class="tag">Observational</div>
+            <div class="txt">Association, not causation. The comparison does not explain <i>why</i> new users convert less — that is the hypothesis to test.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section reveal">
+      <div class="section-title">Ruled out — negative findings kept on record</div>
+      <p class="section-sub">Two hypotheses that look plausible and fail: device and paid channel. They are shown because hiding them would overstate certainty.</p>
+      <div class="grid-2">
+        <div class="ruleout">
+          <div class="head"><b>H1 / H2</b><span class="eyebrow">Device</span></div>
+          <p class="verdict">Device is not the lever</p>
+          <p class="detail">Desktop vs mobile purchase: ${fmtPp(H1.pp_diff,2)} (q = ${(+H1.fdr_q).toFixed(3)}).
+            Checkout completion by device: ${fmtPp(STATS.H2.pp_diff,2)} (q = ${(+STATS.H2.fdr_q).toFixed(3)}). Both indistinguishable from zero after correction.</p>
+        </div>
+        <div class="ruleout">
+          <div class="head"><b>H5 / H6</b><span class="eyebrow">Paid channel</span></div>
+          <p class="verdict">CPC ≈ organic</p>
+          <p class="detail">Paid (CPC) does not significantly underperform organic — purchase ${fmtPp(H5.pp_diff,2)} (q = ${(+H5.fdr_q).toFixed(3)}),
+            cart → checkout ${fmtPp(H6.pp_diff,2)} (q = ${(+H6.fdr_q).toFixed(3)}).</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="section reveal">
+      <details>
+        <summary class="section-title" style="cursor:pointer;display:inline-block">Behavioural segments — a modest footnote</summary>
+        <p class="section-sub">Outcome-free clustering is stable (ARI) but largely re-orders sessions by funnel depth. It confirms the funnel story rather than revealing a new buyer taxonomy.</p>
+        <div class="panel">
+          <div class="tbl-scroll">
+            <table>
+              <thead><tr><th>Cluster</th><th>Description</th><th class="num">Size</th><th class="num">View</th><th class="num">Cart</th><th class="num">Purchase</th></tr></thead>
+              <tbody>${clustRows}</tbody>
+            </table>
+          </div>
+        </div>
+      </details>
+    </div>`;
+
+  draw('forest', [
+    forestTrace(nsRows, cssVar('--ink-3'), 'circle-open'),
+    forestTrace(sigRows, cssVar('--accent'), 'circle'),
+  ], {
+    height:340, xaxis:{title:{text:'Percentage-point difference'}, zeroline:true, zerolinecolor:cssVar('--line-strong'), zerolinewidth:1},
+    yaxis:{automargin:true}, margin:{l:8, r:8, t:10, b:40},
+    legend:{orientation:'h', y:1.1},
+  });
+
+  /* ---------- forest interaction ---------- */
+  const listBtnsEl = $$('#view-2 .forest-list button');
+  const detailEl = $('#hyp-detail');
+
+  function renderHypDetail(id){
+    if (!id || id === 'ALL'){
+      detailEl.innerHTML = '<div class="note" style="margin:0">Select a comparison to see its business question, population, rates, confidence interval, p-value, FDR q, verdict and business implication.</div>';
+      return;
+    }
+    const s = STATS[id];
+    const [grpA, grpB] = s.comparison.split(' vs ');
+    const sig = +s.significant_fdr === 1;
+    const verdict = sig ? 'SUPPORTED AFTER FDR' : 'NOT SUPPORTED AFTER FDR';
+    detailEl.innerHTML = `
+      <div class="d-head">
+        <span class="d-title"><b class="mono">${id}</b> · ${esc(labelOf(s))}</span>
+        <span class="chip ${sig?'pos':'neg'}" style="margin-left:0">${verdict}</span>
+      </div>
+      <div class="stat-row" style="margin-top:6px;padding-top:12px">
+        <div class="stat-cell"><div class="k">Business question</div><div class="v" style="font-family:var(--font-body);font-size:14px">${esc(s.business_question)}</div></div>
+        <div class="stat-cell"><div class="k">Population</div><div class="v" style="font-family:var(--font-body);font-size:14px">${esc(s.population)}</div></div>
+        <div class="stat-cell"><div class="k">Comparison</div><div class="v">${esc(s.comparison)}</div></div>
+        <div class="stat-cell"><div class="k">Statistical test</div><div class="v">${esc(s.statistical_test)}</div></div>
+        <div class="stat-cell"><div class="k">${esc(grpA)} rate</div><div class="v">${(s.rate_a*100).toFixed(2)}% (n = ${fmtInt(s.n_a)})</div></div>
+        <div class="stat-cell"><div class="k">${esc(grpB)} rate</div><div class="v">${(s.rate_b*100).toFixed(2)}% (n = ${fmtInt(s.n_b)})</div></div>
+        <div class="stat-cell"><div class="k">Difference</div><div class="v" style="color:${sig?'var(--accent)':'var(--brick)'}">${fmtPp(s.pp_diff,2)}</div></div>
+        <div class="stat-cell"><div class="k">95% bootstrap CI</div><div class="v">[${(s.bootstrap_ci_lo*100).toFixed(2)}, ${(s.bootstrap_ci_hi*100).toFixed(2)}] pp</div></div>
+        <div class="stat-cell"><div class="k">Raw p</div><div class="v">${fmtP(s.p_value)}</div></div>
+        <div class="stat-cell"><div class="k">FDR q</div><div class="v">${s.fdr_q==null?'—':(+s.fdr_q).toFixed(3)}</div></div>
+      </div>
+      <div class="d-interp"><b>Business implication:</b> ${esc(IMPLICATIONS[id] || '')}</div>
+      ${id==='H4' ? '<button class="jump-chip" data-goto-reco="R1" style="margin-top:12px">H4 → Recommendation 1 →</button>' : ''}`;
+  }
+
+  function applyForestSel(){
+    const id = S.hypothesis;
+    /* list buttons */
+    listBtnsEl.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.hyp === (id||'ALL') || (!id && b.dataset.hyp==='ALL'))));
+    renderHypDetail(id || 'ALL');
+    /* dim other markers */
+    const sel = id ? id : 'ALL';
+    const mk = rows => rows.map(s => {
+      const on = sel === 'ALL' || s.hypothesis_id === id;
+      return on ? 1 : 0.22;
+    });
+    const sz = rows => rows.map(s => (sel === 'ALL' || s.hypothesis_id === id) ? 10 : 8);
+    Plotly.restyle('forest', {'marker.opacity':[mk(nsRows)], 'marker.size':[sz(nsRows)]}, [0]);
+    Plotly.restyle('forest', {'marker.opacity':[mk(sigRows)], 'marker.size':[sz(sigRows)]}, [1]);
+  }
+
+  listBtnsEl.forEach(b => b.addEventListener('click', () => {
+    S.hypothesis = (b.dataset.hyp === 'ALL') ? null : b.dataset.hyp;
+    applyForestSel();
+    commitURL();
+  }));
+  try {
+    const gd = document.getElementById('forest');
+    if (gd.removeAllListeners) gd.removeAllListeners('plotly_click');
+    gd.on('plotly_click', e => {
+      const id = e.points && e.points[0] && e.points[0].customdata && e.points[0].customdata[3];
+      if (id){ S.hypothesis = id; applyForestSel(); commitURL(); }
+    });
+  } catch(e){}
+
+  applyForestSel();
+};
+
+/* Cross-view jump to a recommendation (used by both static and dynamically
+   injected links such as the H4 detail panel). Delegated once at module scope
+   so re-renders never double-bind and injected links still fire. */
+document.addEventListener('click', e => {
+  const b = e.target && e.target.closest && e.target.closest('[data-goto-reco]');
+  if (b) goTo(4, {expandedRec:b.dataset.gotoReco}, () => $('#rec-' + b.dataset.gotoReco));
+});
+
+/* ============================================================
+   VIEW 3 — PREDICTION (interactive capacity exploration)
+   ============================================================ */
+renderers[3] = function(){
+  const test = DATA.drift.find(d=>d.partition==='test');
+  const basePurchase = test.purchase_rate, baseAbandon = test.abandon_rate;
+
+  const models = DATA.model;
+  const modelRows = models.map(x => {
+    const isBase = /Baseline/.test(x.model);
+    return `<tr class="${isBase?'':'highlight-row'}">
+      <td><b>${esc(x.model)}</b>${isBase?' <span class="eyebrow">reference</span>':''}</td>
+      <td class="num">${x.auc.toFixed(3)}</td><td class="num">${x.pr_auc.toFixed(3)}</td><td class="num">${x.brier.toFixed(3)}</td>
+      <td class="num">${x.precision==0&&isBase?'—':x.precision.toFixed(3)}</td>
+      <td class="num">${x.recall==0&&isBase?'—':x.recall.toFixed(3)}</td></tr>`;
+  }).join('');
+
+  const cf = DATA.coef;
+  const orLabels = cf.map(c=>c.label);
+  const orVals = cf.map(c=>c.mle_odds_ratio);
+  const orLo = cf.map(c=>Math.exp(c.ci_lo));
+  const orHi = cf.map(c=>Math.exp(c.ci_hi));
+
+  $('#view-3').innerHTML = `
+    <div class="view-head reveal">
+      <div class="eyebrow">04 · Prediction</div>
+      <h2 class="view-q">Can we flag risk early enough to act?</h2>
+      <p class="lede">Useful for triage, not individual prediction. The model separates the top of a risk ranking; it does not identify individual buyers. Choose a direction and a capacity to see the triage result.</p>
+    </div>
+
+    <div class="section reveal">
+      <div class="section-title"><span class="kicker">Fixed-capacity triage</span>What the model finds at each capacity</div>
+      <p class="section-sub">Ranking sessions by P(purchase) flags likely buyers; ranking by 1 − P(purchase) flags likely abandoners. Only the two canonical capacities (top 10% / top 20%) exist in the source tables — no interpolation.</p>
+
+      <div class="panel">
+        <div style="display:flex; flex-wrap:wrap; gap:16px; align-items:center; margin-bottom:18px">
+          <div>
+            <div class="eyebrow" style="margin-bottom:6px">Direction</div>
+            <div class="seg" role="group" aria-label="Prediction direction" id="dir-seg">
+              <button class="seg-btn" data-dir="purchase" aria-pressed="true">Purchase propensity</button>
+              <button class="seg-btn" data-dir="abandon" aria-pressed="false">Abandonment risk</button>
+            </div>
+          </div>
+          <div>
+            <div class="eyebrow" style="margin-bottom:6px">Capacity</div>
+            <div class="seg" role="group" aria-label="Intervention capacity" id="cap-seg">
+              <button class="seg-btn" data-cap="0.1" aria-pressed="true">Top 10%</button>
+              <button class="seg-btn" data-cap="0.2" aria-pressed="false">Top 20%</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="cap-model-note" class="note" style="margin-top:0"></div>
+        <div class="grid-2" style="margin-top:14px">
+          <div class="stat-row" id="cap-stats" style="margin-top:0;padding-top:0;border-top:0"></div>
+          <div>
+            <div class="plot-wrap" id="cap-chart" style="height:210px"></div>
+          </div>
+        </div>
+        <div class="note" id="cap-interp" style="max-width:78ch"></div>
+      </div>
+
+      <div class="caveat">
+        <div class="tag">Nominal margin</div>
+        <div class="txt" id="cap-caveat">The tree-vs-logistic choice for Rec-3 is nominal: the top-10% precision gap is ${DATA.rec3_robustness.diff_pp.toFixed(1)} pp with a bootstrap 95% CI of
+          [${DATA.rec3_robustness.ci_lo_pp.toFixed(1)}, ${DATA.rec3_robustness.ci_hi_pp.toFixed(1)}] pp (n = ${DATA.rec3_robustness.n_boot}) — it includes zero.</div>
+      </div>
+      <button class="jump-chip" id="cap-to-r3" style="margin-top:12px">Abandonment triage → Recommendation 3 →</button>
+    </div>
+
+    <div class="section reveal">
+      <div class="section-title">Model comparison — test = Jan 2021</div>
+      <p class="section-sub">PR-AUC is the primary quality metric (class imbalance); precision/recall are threshold-dependent and shown for completeness only.</p>
+      <div class="panel">
+        <div class="tbl-scroll">
+          <table>
+            <thead><tr><th>Model</th><th class="num">ROC-AUC</th><th class="num">PR-AUC</th><th class="num">Brier</th><th class="num">Precision</th><th class="num">Recall</th></tr></thead>
+            <tbody>${modelRows}</tbody>
+          </table>
+        </div>
+        <div class="note">Logistic and the depth-5 tree are statistically tied (ROC-AUC 0.620 vs 0.644; PR-AUC 0.630 vs 0.627). Both are a modest step above the prevalence baseline (PR-AUC 0.52).</div>
+      </div>
+    </div>
+
+    <div class="section reveal">
+      <div class="section-title">Drift — the test window is not the training window</div>
+      <p class="section-sub">Purchase rate rises across the three-month window, so absolute thresholds do not travel. Ranking quality (lift) is the metric that does.</p>
+      <div class="panel"><div class="plot-wrap" id="drift"></div></div>
+    </div>
+
+    <div class="section reveal">
+      <div class="section-title">What the model weighs — behavioural signals</div>
+      <p class="section-sub">Odds ratios (unpenalised MLE) for the behavioural features. Predictive associations, not causes: OR &gt; 1 raises predicted purchase, OR &lt; 1 lowers it. Identity controls (browser / country / device) are omitted — they are near-null, not findings.</p>
+      <div class="panel"><div class="plot-wrap" id="coef"></div></div>
+    </div>`;
+
+  draw('drift', (() => {
+    const driftOrder = [{m:'Nov (train)',v:11},{m:'Dec (validation)',v:12},{m:'Jan (test)',v:1},{m:'Overall',v:'all'}];
+    const driftLookup = Object.fromEntries(DATA.drift.map(d=>[d.month, d]));
+    const driftLabels = driftOrder.map(d=>d.m);
+    const driftVals = driftOrder.map(d=>driftLookup[d.v].purchase_rate*100);
+    return [{
+      type:'bar', x:driftLabels, y:driftVals,
+      marker:{color:[cssVar('--amber'), cssVar('--amber'), cssVar('--accent'), cssVar('--ink-3')]},
+      text:driftVals.map(v=>v.toFixed(1)+'%'), textposition:'outside',
+    }];
+  })(), {
+    height:260, yaxis:{title:{text:'Purchase rate %'}, ticksuffix:'%'}, showlegend:false, margin:{l:8,r:8,t:10,b:8},
+  });
+
+  const coefColors = cf.map(c => c.mle_odds_ratio >= 1 ? cssVar('--accent') : cssVar('--brick'));
+  draw('coef', [{
+    type:'scatter', mode:'markers', y:orLabels, x:orVals,
+    marker:{color:coefColors, size:9},
+    error_x:{type:'data', symmetric:false, array:orHi.map((h,i)=>h-orVals[i]), arrayminus:orVals.map((v,i)=>v-orLo[i])},
+    hovertemplate:'<b>%{y}</b><br>OR = %{x:.2f}<extra></extra>',
+  }], {
+    height:320, xaxis:{type:'log', title:{text:'Odds ratio (log scale)'}, zeroline:false},
+    yaxis:{automargin:true}, showlegend:false, margin:{l:8,r:8,t:10,b:40},
+    shapes:[{type:'line', xref:'x', yref:'paper', x0:1, x1:1, y0:0, y1:1, line:{color:cssVar('--line-strong'), width:1, dash:'dot'}}],
+  });
+
+  /* ---------- capacity interaction ---------- */
+  const MODEL_FOR = {purchase:'Logistic', abandon:'Tree'};
+  const dirBtns = $$('#view-3 #dir-seg .seg-btn');
+  const capBtns = $$('#view-3 #cap-seg .seg-btn');
+
+  function capRow(dir, cap){
+    const table = dir === 'purchase' ? DATA.capacity : DATA.capacity_abandon;
+    const model = MODEL_FOR[dir];
+    const row = table.find(r => r.model === model && Math.abs(r.capacity-cap) < 1e-9);
+    const alt = table.find(r => r.model !== model && Math.abs(r.capacity-cap) < 1e-9);
+    const baseline = dir === 'purchase' ? basePurchase : baseAbandon;
+    return {row, alt, baseline, model};
+  }
+
+  function renderCap(){
+    const dir = S.predDirection, cap = S.capacity;
+    const {row, alt, baseline, model} = capRow(dir, cap);
+    dirBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.dir === dir)));
+    capBtns.forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.cap === cap)));
+
+    const dirLabel = dir === 'purchase' ? 'Purchase propensity' : 'Abandonment risk';
+    const modelNote = $('#cap-model-note');
+    modelNote.innerHTML = `<b>${esc(dirLabel)}</b> · model: <b>${esc(model)}</b> (validation-selected for this direction) · eligible first-checkout test cohort: <b>${fmtInt(row.eligible_volume)}</b> sessions.`;
+
+    $('#cap-stats').innerHTML = `
+      <div class="stat-cell"><div class="k">Targeted (${cap===0.1?'top 10%':'top 20%'})</div><div class="v">${fmtInt(row.targeted)} sessions</div></div>
+      <div class="stat-cell"><div class="k">Precision</div><div class="v" style="color:var(--accent);font-weight:600">${(row.precision*100).toFixed(1)}%</div></div>
+      <div class="stat-cell"><div class="k">Baseline</div><div class="v">${(baseline*100).toFixed(1)}%</div></div>
+      <div class="stat-cell"><div class="k">Lift</div><div class="v">${row.lift.toFixed(2)}×</div></div>
+      <div class="stat-cell"><div class="k">Recall</div><div class="v">${(row.recall*100).toFixed(1)}%</div></div>
+      <div class="stat-cell"><div class="k">Concentration</div><div class="v">${fmtInt(row.targeted)} of ${fmtInt(row.eligible_volume)} touched</div></div>`;
+
+    const d0 = capRow(dir, 0.1), d2 = capRow(dir, 0.2);
+    const reachMult = d2.row.targeted / d0.row.targeted;
+    $('#cap-interp').innerHTML =
+      `Capacity is a reach–precision trade-off. Moving from the top 10% to the top 20% ${reachMult >= 1.99 ? 'doubles' : 'widens'} ` +
+      `intervention reach from <b>${fmtInt(d0.row.targeted)}</b> to <b>${fmtInt(d2.row.targeted)}</b> sessions and increases recall from ` +
+      `<b>${(d0.row.recall*100).toFixed(1)}%</b> to <b>${(d2.row.recall*100).toFixed(1)}%</b>, while precision changes from ` +
+      `<b>${(d0.row.precision*100).toFixed(1)}%</b> to <b>${(d2.row.precision*100).toFixed(1)}%</b> (baseline ${(baseline*100).toFixed(1)}%). ` +
+      `Precision is a <b>concentration</b> metric, not individual prediction: the model tells you which group to touch, ` +
+      `not that a given session will ${dir === 'purchase' ? 'buy' : 'abandon'}.`;
+
+    /* caveat: show both models' precision at this capacity */
+    $('#cap-caveat').innerHTML =
+      `Tree-vs-logistic is a nominal call: the top-10% precision gap is ${DATA.rec3_robustness.diff_pp.toFixed(1)} pp with a bootstrap 95% CI of ` +
+      `[${DATA.rec3_robustness.ci_lo_pp.toFixed(1)}, ${DATA.rec3_robustness.ci_hi_pp.toFixed(1)}] pp (n = ${DATA.rec3_robustness.n_boot}) — it includes zero. ` +
+      `At this capacity: ${esc(model)} ${(row.precision*100).toFixed(1)}% vs ${esc(alt.model)} ${(alt.precision*100).toFixed(1)}%.`;
+
+    /* mini chart: precision at both capacities for the chosen model + baseline */
+    const m0 = capRow(dir, 0.1), m2 = capRow(dir, 0.2);
+    const capColor = c => c === cap ? cssVar('--accent') : cssVar('--ink-3');
+    redraw('cap-chart', [
+      {type:'bar', name:esc(model)+' precision', x:['Top 10%','Top 20%'],
+       y:[m0.row.precision*100, m2.row.precision*100],
+       marker:{color:[capColor(0.1), capColor(0.2)]},
+       text:[(m0.row.precision*100).toFixed(1)+'%', (m2.row.precision*100).toFixed(1)+'%'], textposition:'outside'},
+      {type:'scatter', mode:'lines+markers', name:'Baseline', x:['Top 10%','Top 20%'],
+       y:[baseline*100, baseline*100], line:{color:cssVar('--brick'), width:2, dash:'dash'}, marker:{color:cssVar('--brick'), size:7}},
+    ], {
+      height:210, yaxis:{title:{text:'Precision %'}, ticksuffix:'%'}, legend:{orientation:'h', y:1.12}, margin:{l:8,r:8,t:8,b:8},
+    });
+  }
+
+  dirBtns.forEach(b => b.addEventListener('click', () => { S.predDirection = b.dataset.dir; renderCap(); commitURL(); }));
+  capBtns.forEach(b => b.addEventListener('click', () => { S.capacity = +b.dataset.cap; renderCap(); commitURL(); }));
+  $('#cap-to-r3').addEventListener('click', () => {
+    goTo(4, {expandedRec:'R3'}, () => $('#rec-R3'));
+  });
+
+  renderCap();
+};
+
+/* ============================================================
+   VIEW 4 — ACTION (priority what-if simulator + recommendations)
+   ============================================================ */
+renderers[4] = function(){
+  const p = DATA.priority;
+  const evColor = e => ({5:cssVar('--accent'), 4:cssVar('--steel'), 3:cssVar('--amber'), 2:cssVar('--ink-3'), 1:cssVar('--ink-3')}[e] || cssVar('--ink-3'));
+  const REC_FOR = {F1:'R1', F4:'R2', F5:'R3', F2:'R3'};
+
+  const sliderRows = DIMS.map(d => `
+    <div class="slider-row">
+      <div class="s-head">
+        <label class="s-label" for="sl-${d.key}">${esc(d.label)}</label>
+        <output class="s-pct" id="pct-${d.key}" for="sl-${d.key}">—</output>
+      </div>
+      <div class="s-hint">${esc(DIM_HINTS[d.key] || '')}</div>
+      <input type="range" id="sl-${d.key}" min="0" max="100" step="1" value="${S.weights[d.key]}" aria-label="${esc(d.label)} weight">
+    </div>`).join('');
+
+  const presetBtns = ['base','evidence-heavy','volume-heavy','actionability-heavy'].map((k,i) =>
+    `<button class="seg-btn" data-preset="${k}" aria-pressed="false">${k==='base'?'Report baseline':k==='evidence-heavy'?'Evidence-heavy':k==='volume-heavy'?'Volume-heavy':'Actionability-heavy'}</button>`).join('')
+    + `<button class="seg-btn" data-preset="reset" aria-pressed="false">Reset to report baseline</button>`;
+
+  const recs = DATA.experiments.map(e => {
+    const sizingBody = e.sizing.length ? `
+        <div class="rec-field"><div class="k">Experiment size</div>
+          ${e.id==='R1' ? `
+            <div class="seg" role="group" aria-label="R1 minimum detectable effect" style="margin:6px 0 10px">
+              <button class="seg-btn" data-mde="+3 pp" aria-pressed="true">+3 pp</button>
+              <button class="seg-btn" data-mde="+5 pp" aria-pressed="false">+5 pp</button>
+            </div>
+            <table class="size-table" id="size-R1"><tbody></tbody></table>` :
+          `<table class="size-table"><thead><tr><th>MDE</th><th class="num">Per arm</th><th class="num">Total</th><th>Duration</th></tr></thead>
+            <tbody>${e.sizing.map(s=>`<tr><td class="mono">${s.mde}</td><td class="num">${s.per_arm}</td><td class="num">${s.total}</td><td>${esc(s.duration)}</td></tr>`).join('')}</tbody></table>`}
+        </div>` :
+        '<div class="rec-field"><div class="k">Experiment size</div><div class="txt" style="font-size:13.5px;color:var(--ink-2)">Sample size not estimated — depends on experiment design and the effect size assumed.</div></div>';
+
+    return `
+    <article class="rec reveal">
+      <details id="rec-${e.id}" ${S.expandedRec===e.id?'open':''}>
+        <summary>
+          <div class="rec-head">
+            <span class="rec-id">${e.id}</span>
+            <h3 class="rec-title">${esc(e.title)}</h3>
+            <span class="rec-stage">${esc(e.stage)}</span>
+            <span class="chev">▸</span>
+          </div>
+          <div class="collapsed">
+            <div><div class="k">Recommendation</div><div class="v"><b>${esc(e.title)}</b></div></div>
+            <div><div class="k">Evidence</div><div class="v">${esc(e.evidence_short)}</div></div>
+            <div><div class="k">Test</div><div class="v">${esc(e.test_short)}</div></div>
+            <div><div class="k">Primary metric</div><div class="v">${esc(e.primary_metric)}</div></div>
+          </div>
+        </summary>
+        <div class="body">
+          <div class="rec-field"><div class="k">Target</div><div class="txt">${esc(e.target)}</div></div>
+          <div class="rec-field evidence"><div class="k">Evidence (full)</div><div class="txt">${esc(e.evidence)}</div></div>
+          <div class="rec-field"><div class="k">Hypothesis</div><div class="txt">${esc(e.hypothesis)}</div></div>
+          <div class="rec-field"><div class="k">Test design</div><div class="txt">${esc(e.intervention)} <span class="eyebrow">· ${esc(e.validation)}</span></div></div>
+          <div class="rec-meta">
+            <div><div class="k">Owner</div><div class="v">${esc(e.owner)}</div></div>
+            <div><div class="k">Primary metric</div><div class="v">${esc(e.primary_metric)}</div></div>
+            <div><div class="k">Guardrails</div><div class="v">${e.guardrails.map(esc).join(' · ')}</div></div>
+          </div>
+          ${sizingBody}
+          <div class="rec-field feas"><div class="k">Feasibility caveat</div><div class="txt">${esc(e.feasibility)}</div></div>
+          ${e.id==='R3' ? '<button class="jump-chip" id="r3-to-cap" style="margin-top:6px">See the triage model in 04 Prediction →</button>' : ''}
+        </div>
+      </details>
+    </article>`;
+  }).join('');
+
+  $('#view-4').innerHTML = `
+    <div class="view-head reveal">
+      <div class="eyebrow">05 · Action</div>
+      <h2 class="view-q">What should management test next?</h2>
+      <p class="lede">Three recommendations, each with a falsifiable hypothesis, a primary metric and an experiment size. Start with the weight simulator: the ranking is a managerial judgement, not a fact.</p>
+    </div>
+
+    <div class="section reveal">
+      <div class="section-title"><span class="kicker">What-if simulator</span>Manager priorities → ranking</div>
+      <p class="section-sub">Drag the five dimension weights; they auto-normalise to 100% and the F1–F5 scores recompute with the same D6 formula and normalisation as the report. Presets match the four D6 sensitivity weight sets.</p>
+      <div class="sim">
+        <div class="panel">
+          <div class="eyebrow" style="margin-bottom:8px">Weight presets</div>
+          <div class="seg" role="group" aria-label="Weight presets" id="preset-seg">${presetBtns}</div>
+          <div id="scenario-state" role="status" aria-live="polite" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line);display:flex;align-items:baseline;gap:10px">
+            <span class="eyebrow">Scenario</span>
+            <span id="scenario-name" class="mono" style="font-size:1.02rem;font-weight:600;color:var(--accent)">Report baseline</span>
+          </div>
+          <div style="margin-top:20px">${sliderRows}</div>
+        </div>
+        <div>
+          <div class="eyebrow" style="margin-bottom:6px">Live ranking</div>
+          <div class="rank-list" role="list" id="rank-list"></div>
+          <div class="explain" id="explain" aria-live="polite"></div>
+          <div class="sim-foot"><b>Priority is a managerial value judgement under stated weights</b> — no weighting is “objectively optimal”, and the map below re-sizes to the same scores.</div>
+        </div>
+      </div>
+      <div class="sim-foot" style="margin-top:14px">
+        <b>Construct note:</b> for F1–F4 the “gap” is a funnel shortfall; for F5 it is a model-targeting margin
+        (top-10% abandonment precision minus base rate) — a disclosed construct difference, already discounted in F5's evidence score.
+      </div>
+    </div>
+
+    <div class="section reveal">
+      <div class="section-title">The friction map</div>
+      <p class="section-sub">Progression gap (x) and affected-session volume (y) place each opportunity; colour marks evidence strength and bubble size tracks the current weighted score. No single score decides — position is for judgement, not ranking.</p>
+      <div class="panel"><div class="plot-wrap" id="prio-map"></div></div>
+    </div>
+
+    <div class="section reveal">
+      <div class="section-title">Three recommendations — select to expand</div>
+      <p class="section-sub">Collapsed shows the headline; expanded shows hypothesis, target, owner, guardrails, validation, sizing and the feasibility caveat.</p>
+      <div class="recs">${recs}</div>
+    </div>
+
+    <div class="caveat reveal">
+      <div class="tag">F3 scoping</div>
+      <div class="txt">F3 “Top-of-funnel discovery” is the largest volume but not a single on-site experiment — it is acquisition/merchandising work with no clean test-and-control arm, so it is scoped as a separate workstream rather than a recommendation card.</div>
+    </div>`;
+
+  /* ---------- priority map ---------- */
+  const order = p.map(x=>x.id);
+  draw('prio-map', [{
+    type:'scatter', mode:'markers+text', x:p.map(x=>x.progression_gap*100), y:p.map(x=>x.affected_sessions),
+    text:p.map(x=>x.id), textposition:'top center', textfont:{family:'IBM Plex Mono', size:12, color:cssVar('--ink')},
+    marker:{color:p.map(x=>evColor(x.evidence_strength)), size:15, line:{width:1, color:cssVar('--ink')}},
+    customdata:p.map(x=>[x.name, x.affected_sessions, x.progression_gap*100, x.evidence_strength, x.recommended_owner, x.id]),
+    hovertemplate:'<b>%{text}</b> — %{customdata[0]}<br>%{customdata[1]:,} sessions<br>gap %{customdata[2]:.2f} pp · evidence %{customdata[3]}/5<br><i>%{customdata[4]}</i><extra></extra>',
+  }], {
+    height:360, xaxis:{title:{text:'Progression gap (pp)'}}, yaxis:{type:'log', title:{text:'Affected sessions (log)'}},
+    showlegend:false, margin:{l:8,r:8,t:24,b:40},
+  });
+
+  /* ---------- simulator interaction ---------- */
+  const sliders = {};
+  DIMS.forEach(d => sliders[d.key] = $('#sl-'+d.key));
+  const rankListEl = $('#rank-list');
+  const explainEl = $('#explain');
+  const presetBtnsEl = $$('#view-4 #preset-seg .seg-btn');
+
+  function buildRankRows(rows, rankMap, scoreMap){
+    rankListEl.innerHTML = rows.map(r => {
+      const rec = REC_FOR[r.id];
+      const name = PRI[r.id].name;
+      return `<div class="rank-row ${r.rank===1?'r1':''}" data-id="${r.id}" role="listitem">
+        <span class="rank-badge">${r.rank}</span>
+        <span class="rank-name"><b>${r.id}</b> · ${esc(name)}${rec?`<span class="go" data-goto-rec="${rec}" role="button" tabindex="0">→ ${rec}</span>`:''}</span>
+        <span class="rank-bar"><i style="width:${(r.score*100).toFixed(1)}%"></i></span>
+        <span class="rank-score">${r.score.toFixed(3)}</span>
+      </div>`;
+    }).join('');
+  }
+
+  function explainRank(rows, pct){
+    const top = rows[0];
+    const n = NORMS.find(x=>x.id===top.id);
+    const contrib = DIMS.map(d => ({label:d.label.toLowerCase(), key:d.key, val:(pct[d.key]/100) * n[d.key+'_norm']}))
+      .sort((a,b)=>b.val-a.val);
+    const dom = contrib[0];
+    const flipped = top.id !== BASE_TOP;
+    return `Under these weights, <b>${top.id}</b> (${esc(PRI[top.id].name)}) leads at <b>${top.score.toFixed(3)}</b>.
+      Its largest contribution is <b>${dom.label}</b> (weight ${pct[dom.key]}%). ` +
+      (flipped ? `This differs from the report's base #1 (${BASE_TOP}) — the ranking is a value judgement, not a fact.`
+               : `This matches the report's base #1 (${BASE_TOP}).`);
+  }
+
+  function syncSim(){
+    const raw = S.weights;
+    const res = scoreRows(raw);
+    /* update slider outputs (normalised %) */
+    DIMS.forEach(d => setNum($('#pct-'+d.key), res.pct[d.key] + '%', true));
+    /* update preset active state */
+    const match = Object.keys(PRESETS).find(k => {
+      const pr = presetRaw(k);
+      return DIMS.every(d => pr[d.key] === raw[d.key]);
+    });
+    setNum($('#scenario-name'), match ? SCENARIO_LABEL[match] : 'Custom', false);
+    let matchedOne = false;
+    presetBtnsEl.forEach(b => {
+      const isMatch = b.dataset.preset === match && !matchedOne;
+      if (isMatch) matchedOne = true;
+      b.setAttribute('aria-pressed', String(isMatch));
+    });
+    /* FLIP reorder + update scores */
+    buildRankRows(res.rows, res.rankMap, res.scoreMap);
+    /* set up rank-link handlers */
+    $$('#rank-list [data-goto-rec]').forEach(el => {
+      const go = () => goTo(4, {expandedRec:el.dataset.gotoRec}, () => $('#rec-'+el.dataset.gotoRec));
+      el.addEventListener('click', go);
+      el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(); } });
+    });
+    /* explanation */
+    explainEl.innerHTML = explainRank(res.rows, res.pct);
+    /* priority map: bubble size = score, label = rank */
+    const sizes = order.map(id => 12 + res.scoreMap[id]*30);
+    const texts = order.map(id => id + ' · #' + res.rankMap[id]);
+    Plotly.restyle('prio-map', {'marker.size':[sizes], 'text':[texts]}, [0]);
+  }
+
+  DIMS.forEach(d => {
+    sliders[d.key].addEventListener('input', e => {
+      S.weights[d.key] = +e.target.value;
+      e.target.setAttribute('aria-valuetext', 'raw weight ' + e.target.value + ', normalised ' + $('#pct-'+d.key).textContent);
+      syncSim();
+      commitURL();
+    });
+  });
+  presetBtnsEl.forEach(b => b.addEventListener('click', () => {
+    S.weights = presetRaw(b.dataset.preset === 'reset' ? 'base' : b.dataset.preset);
+    DIMS.forEach(d => sliders[d.key].value = S.weights[d.key]);
+    syncSim();
+    commitURL(true);
+  }));
+
+  /* ---------- recommendations ---------- */
+  /* R1 MDE toggle */
+  function renderR1Sizing(){
+    const e = EXP.R1;
+    const row = e.sizing.find(s=>s.mde===S.recMde) || e.sizing[0];
+    const body = $('#size-R1');
+    if (body) body.innerHTML = `<tr><td class="mono">${row.mde}</td><td class="num">${row.per_arm}</td><td class="num">${row.total}</td><td>${esc(row.duration)}</td></tr>`;
+    $$('#rec-R1 [data-mde]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mde === S.recMde)));
+  }
+  $$('#rec-R1 [data-mde]').forEach(b => b.addEventListener('click', () => {
+    S.recMde = b.dataset.mde;
+    renderR1Sizing();
+    commitURL();
+  }));
+  renderR1Sizing();
+
+  const r3btn = $('#r3-to-cap');
+  if (r3btn) r3btn.addEventListener('click', () => {
+    goTo(3, {predDirection:'abandon'}, () => $('#view-3 #dir-seg .seg-btn[data-dir="abandon"]'));
+  });
+
+  /* keep expandedRec in sync when a rec is toggled manually */
+  $$('#view-4 .rec details').forEach(d => d.addEventListener('toggle', () => {
+    S.expandedRec = d.open ? d.id.replace('rec-','') : null;
+    commitURL();
+  }));
+
+  syncSim();
+};
+
+/* ---------- boot ---------- */
+(function boot(){
+  const saved = decodeState();
+  if (saved){
+    if (typeof saved.v === 'number' && saved.v >= 0 && saved.v <= 4) active = saved.v;
+    if (saved.h) S.hypothesis = saved.h;
+    if (typeof saved.t === 'number') S.transition = saved.t;
+    if (saved.f) S.friction = saved.f;
+    if (saved.d === 'purchase' || saved.d === 'abandon') S.predDirection = saved.d;
+    if (saved.c === 0.1 || saved.c === 0.2) S.capacity = saved.c;
+    if (Array.isArray(saved.w) && saved.w.length === 5){
+      S.weights = {volume:saved.w[0], gap:saved.w[1], evidence:saved.w[2], actionability:saved.w[3], effort:saved.w[4]};
+    }
+    if (saved.r) S.expandedRec = saved.r;
+    if (saved.m) S.recMde = saved.m;
+  }
+  activate(active, false);
+})();
+</script>
+</body>
+</html>
